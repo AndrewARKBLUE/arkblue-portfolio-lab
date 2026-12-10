@@ -237,9 +237,34 @@ Yes. There Claude saves real prices inside a page you open in your browser, and 
 **Is this investment advice?**
 No. See the disclaimer below.
 
+## Community
+
+Questions, ideas and setups are welcome in [Discussions](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/discussions):
+
+- 🙏 [Q&A](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/discussions/categories/q-a): setup help, settings and what a number means
+- 💡 [Ideas](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/discussions/categories/ideas): features you'd like to see
+- 🙌 [Show and tell](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/discussions/categories/show-and-tell): how you use Portfolio Lab
+
+Found a bug? Open an [issue](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/issues/new/choose). Found a security problem? Report it privately, as [SECURITY.md](SECURITY.md) explains.
+
+## Roadmap
+
+Ideas being considered for future versions. Comment on them, or suggest your own, in [Ideas](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/discussions/categories/ideas).
+
+- [ ] Show which ticker limits the shared history
+- [ ] A counter of the free Alpha Vantage requests used today
+- [ ] Compare the optimized mix with what you hold now
+- [ ] Convert prices of non-US tickers to dollars
+- [ ] An inflation-adjusted view of results
+- [ ] Export results to a spreadsheet
+
 ## Contributing
 
-Bug reports and ideas are welcome in [Issues](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, and [SECURITY.md](SECURITY.md) to report a security problem privately.
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the project layout and how to run the tests, which GitHub also runs on every pull request.
+
+## Author
+
+Built by Andrew Choma ([@AndrewARKBLUE](https://github.com/AndrewARKBLUE)). If Portfolio Lab is useful to you, a ⭐ star on this repository helps others find it.
 
 ## Disclaimer
 
