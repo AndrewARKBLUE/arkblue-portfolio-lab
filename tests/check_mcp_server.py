@@ -15,6 +15,9 @@ S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)
 S.loader.today = fixtures.L.today
 S.loader.time.sleep = lambda s: None
+def _no_prompt():
+    raise AssertionError('the built-in tool must never ask for the key at a prompt')
+S.loader.ask_key = _no_prompt
 KEY = fixtures.KEY
 failures = []
 
@@ -26,7 +29,7 @@ def check(name, ok, detail=''):
 
 
 def call(tool, args, env):
-    for v in ('PORTFOLIO_LAB_AV_KEY',) + S.loader.KEY_VARS:
+    for v in ('PORTFOLIO_LAB_AV_KEY', 'ALPHAVANTAGE_API_KEY'):
         os.environ.pop(v, None)
     os.environ.update(env)
     r = S.handle({'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}})
@@ -42,7 +45,7 @@ msgs = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocol
         {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'status', 'arguments': {}}},
         {'jsonrpc': '2.0', 'id': 4, 'method': 'nope'}]
 with tempfile.TemporaryDirectory() as tmp:
-    env = {k: v for k, v in os.environ.items() if k not in ('PORTFOLIO_LAB_AV_KEY',) + S.loader.KEY_VARS}
+    env = {k: v for k, v in os.environ.items() if k not in ('PORTFOLIO_LAB_AV_KEY', 'ALPHAVANTAGE_API_KEY')}
     env.update({'PORTFOLIO_LAB_AV_KEY': KEY, 'CLAUDE_PROJECT_DIR': tmp})
     p = subprocess.run([sys.executable, str(SCRIPTS / 'mcp_server.py')], input='\n'.join(map(json.dumps, msgs)) + '\n',
                        capture_output=True, text=True, env=env, timeout=60)
@@ -50,7 +53,7 @@ replies = [json.loads(l) for l in p.stdout.splitlines() if l.strip()]
 check('stdio: one reply per request, none for the notification', [r.get('id') for r in replies] == [1, 2, 3, 4], p.stdout + p.stderr)
 check('initialize agrees on the protocol version and offers tools', replies[0]['result']['protocolVersion'] == '2025-06-18' and 'tools' in replies[0]['result']['capabilities'])
 check('tools/list offers build_page and status', [t['name'] for t in replies[1]['result']['tools']] == ['build_page', 'status'])
-check('status over stdio says the key came from the plugin settings', "from the plugin's settings" in replies[2]['result']['content'][0]['text'] and KEY not in p.stdout)
+check('status over stdio says the key is saved in the plugin settings', 'saved in the plugin settings' in replies[2]['result']['content'][0]['text'] and KEY not in p.stdout)
 check('an unknown method gets a JSON-RPC error', replies[3].get('error', {}).get('code') == -32601)
 check('nothing else is written to stdout', len(replies) == 4 and not p.stderr.strip(), p.stderr)
 
@@ -62,12 +65,15 @@ with tempfile.TemporaryDirectory() as tmp:
     page = folder / 'portfolio-lab.html'
     check('build_page with the saved setting builds the page', not err and page.exists() and fixtures.embedded(page)['tickers'] == S.loader.DEFAULT, text)
     check('build_page sends the key only to the stand-in Alpha Vantage', len(fixtures.calls) == 11 and all(c['apikey'] == KEY for c in fixtures.calls))
-    check('the key is not left in the server environment', 'ALPHAVANTAGE_API_KEY' not in os.environ)
 
     fixtures.calls.clear()
-    text, err = call('build_page', {'folder': tmp, 'add': 'TSLA', 'remove': 'XOM,SPY'}, {'ALPHAVANTAGE_API_KEY': KEY})
+    text, err = call('build_page', {'folder': tmp, 'add': 'TSLA'}, {'ALPHAVANTAGE_API_KEY': KEY})
+    check('a key in the environment is ignored: nothing is downloaded without the plugin setting', not err and len(fixtures.calls) == 0 and 'TSLA' not in fixtures.embedded(page)['tickers'] and 'No Alpha Vantage key' in text, text)
+
+    fixtures.calls.clear()
+    text, err = call('build_page', {'folder': tmp, 'add': 'TSLA', 'remove': 'XOM,SPY'}, {'PORTFOLIO_LAB_AV_KEY': KEY})
     t = fixtures.embedded(page)['tickers']
-    check('build_page falls back to the terminal setting and changes tickers', not err and 'TSLA' in t and 'SPY' not in t and len(fixtures.calls) == 1, text)
+    check('build_page changes tickers and downloads only the new one', not err and 'TSLA' in t and 'SPY' not in t and len(fixtures.calls) == 1, text)
 
     text, err = call('status', {'folder': tmp}, {})
     check('status reports saved prices and no key, without failing', not err and 'TSLA' in text and 'not set' in text and '/plugin configure' in text, text)

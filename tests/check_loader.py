@@ -51,19 +51,19 @@ def server(limit_after=None, bad_key=False):
     return fetch
 
 
-def run(args, fetch, key=KEY):
+def run(args, fetch, key=KEY, typed=None):
+    """key: as the built-in tool passes it. typed: run as if from a terminal, typing this at the hidden prompt."""
     calls.clear()
     L.fetch_text = fetch
-    for v in L.KEY_VARS:
-        os.environ.pop(v, None)
-    if key:
-        os.environ['ALPHAVANTAGE_API_KEY'] = key
+    prompts = []
+    L.ask_key = lambda: (prompts.append(1), typed or '')[1]
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            code = L.main(args)
+            code = L.main(args, key=None if typed is not None else key)
         except SystemExit as e:
             code = e.code
+    run.prompts = len(prompts)
     text = out.getvalue() + err.getvalue()
     assert KEY not in text, 'the key must never be printed'
     return code, text
@@ -104,8 +104,8 @@ def main():
         check('saved date recorded', d['savedAt'] == '2026-12-10')
         check('data file written next to the page', data.exists())
 
-        code, out = run(['--out', str(page)], server())
-        check('second run the same month downloads nothing', code == 0 and len(calls) == 0, len(calls))
+        code, out = run(['--out', str(page)], server(), typed='')
+        check('second run the same month downloads nothing and does not ask for the key', code == 0 and len(calls) == 0 and run.prompts == 0, (len(calls), run.prompts))
 
         code, out = run(['--out', str(page)], server(), key='')
         check('without a key, saved prices still rebuild the page', code == 0 and len(calls) == 0 and embedded(page)['tickers'] == L.DEFAULT, out)
@@ -129,7 +129,13 @@ def main():
         code, out = run(['--out', str(page3)], server(bad_key=True))
         check('a rejected key stops at once with a clear message', code == 3 and len(calls) == 1 and 'did not accept the API key' in out, out)
         code, out = run(['--out', str(page3)], server(), key='')
-        check('no key and nothing saved stops with instructions', code == 2 and 'ALPHAVANTAGE_API_KEY' in out and not page3.exists(), out)
+        check('no key and nothing saved stops with instructions', code == 2 and 'type your key when asked' in out and not page3.exists(), out)
+        code, out = run(['--out', str(page3)], server(), typed=KEY)
+        check('run from a terminal: asks once, hidden, and uses the typed key', code == 0 and run.prompts == 1 and page3.exists() and calls and calls[0]['apikey'] == KEY, out)
+        os.environ['ALPHAVANTAGE_API_KEY'] = 'ENVKEY_SHOULD_NOT_BE_USED'
+        code, out = run(['--out', str(Path(tmp) / 'env.html')], server(), typed='')
+        os.environ.pop('ALPHAVANTAGE_API_KEY', None)
+        check('a key set in the environment is never read', code == 2 and not calls, out)
 
         def no_certs(params):
             calls.append(dict(params))

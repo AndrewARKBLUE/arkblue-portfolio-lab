@@ -54,9 +54,9 @@ Keep it short:
 
 ## In Claude Code
 
-Here the app becomes a page file with real prices saved inside it: `portfolio-lab.html`, plus `portfolio-lab-data.json` with the saved prices, in the current project folder. Prices come from Alpha Vantage with the user's own key.
+Here the app becomes a page file with real prices saved inside it: `portfolio-lab.html`, plus `portfolio-lab-data.json` with the saved prices, in the current project folder. Prices come from Alpha Vantage's own MCP server, the server behind the Alpha Vantage connector, with the user's own key.
 
-**Use the plugin's built-in tool first.** Look for the Portfolio Lab tools `build_page` and `status` (their full names contain `portfolio-lab` and end in `build_page` and `status`). The tool gets the key from the plugin's settings, where the user saved it in a masked box, or from their `ALPHAVANTAGE_API_KEY` environment variable. You never see or pass the key.
+**Use the plugin's built-in tool first.** Look for the Portfolio Lab tools `build_page` and `status` (their full names contain `portfolio-lab` and end in `build_page` and `status`). The tool gets the key from the plugin's settings, where the user saved it in a masked box. You never see or pass the key.
 
 1. **Build:** call `build_page`. Pass the tickers the user asked for as `tickers` (replaces the list, such as `"VOO,QQQ,AAPL"`), `add` or `remove`; with none, it keeps the saved list, or the 10 starter tickers the first time. Up to 20 tickers. Pass `folder` only if the user wants the page somewhere other than the project folder.
 2. **No key:** the tool says so. Tell the user, in one short paragraph, to get a free key at https://www.alphavantage.co/support/#api-key, run `/plugin configure arkblue-portfolio-lab@arkblue` in Claude Code, paste the key into the masked box, save, and restart Claude Code. They must never paste the key into the chat. Offer the basic version meanwhile.
@@ -64,7 +64,7 @@ Here the app becomes a page file with real prices saved inside it: `portfolio-la
 
 **Refresh and changes later:** when the user asks to refresh Portfolio Lab, add or remove tickers, or update it to a new month, call `build_page` again with the matching options. It downloads only new months and new tickers; set `refresh` only if they ask to download everything again. Use `status` to see what is saved and whether a key is available.
 
-**If the built-in tool is not available** (it needs `python3`, which some Windows setups lack), run `scripts/build_offline_page.py` from this skill's folder instead, with `python`, then `py -3` on Windows. Run it with `--check` first; it reports whether a key is set without showing it. It reads the key only from the `ALPHAVANTAGE_API_KEY` environment variable, so if none is set, tell the user to set it themselves in their terminal before starting Claude Code (`export ALPHAVANTAGE_API_KEY=their_key` on Mac or Linux, `setx ALPHAVANTAGE_API_KEY their_key` on Windows, then a new terminal). Then run it with `--tickers`, `--add`, `--remove` or `--refresh` as above and report the same way.
+**If the built-in tool is not available** (it needs `python3`, which some Windows setups lack), the user can run the page builder themselves in their own terminal; it asks for the key with hidden typing, so you never handle it. Give them the command with the full path to `scripts/build_offline_page.py` in this skill's folder, run with `python` or `py -3` on Windows, plus `--out` for the page in their project folder and any `--tickers`, `--add` or `--remove` they asked for. Do not run it yourself for them: it can't receive the key that way.
 
 **Basic version, with no key or no Python:** copy `assets/portfolio-lab.html` to `portfolio-lab.html` in the project folder. It opens in a browser and works with monthly prices pasted from a spreadsheet, but it can't load prices, look up tickers or keep anything between visits.
 
@@ -73,5 +73,5 @@ What the page with saved prices does on its own: everything in the app's math (t
 ## Ground rules
 
 - Portfolio Lab is an educational tool. Its numbers come from past prices and are not predictions. Do not tell the user what to buy or sell, and do not turn its results into personal investment advice; say they can check decisions with a licensed advisor.
-- Never ask for, type, print or store the user's Alpha Vantage key. In the Claude app the connector holds it. In Claude Code it lives in the plugin's settings or the user's environment, and only the built-in tool or the script reads it. Do not echo the variable, read the settings files or read the key any other way.
+- Never ask for, type, print or store the user's Alpha Vantage key. In the Claude app the connector holds it. In Claude Code it lives in the plugin's masked setting, and only the built-in tool reads it; when the user runs the page builder themselves, they type it at a hidden prompt. Do not read environment variables, settings or credential files to find a key.
 - If the user wants a different look, more tickers or a new feature, edit the page carefully and keep the optimizer functions (`cvarHist`, `riskScale`, `solve`, `genScen`, `backtest`) unchanged unless they ask for a change to the method.

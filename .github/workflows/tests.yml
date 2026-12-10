@@ -43,6 +43,10 @@ jobs:
         working-directory: tests
         run: python check_loader.py
 
+      - name: Check the connection to Alpha Vantage's MCP server
+        working-directory: tests
+        run: python check_mcp_client.py
+
       - name: Check the built-in Claude Code tool
         working-directory: tests
         run: python check_mcp_server.py

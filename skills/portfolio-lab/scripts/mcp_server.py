@@ -2,9 +2,9 @@
 """Portfolio Lab's built-in tool for Claude Code: a small MCP server over stdio.
 
 Claude Code starts it from the plugin and passes the Alpha Vantage key the user saved in the
-plugin's settings as PORTFOLIO_LAB_AV_KEY. The key goes to build_offline_page.py inside this
-process only; it never appears in the chat, in a command or in a tool result. If no key is saved
-there, the ALPHAVANTAGE_API_KEY environment variable is used instead.
+plugin's masked setting (userConfig alphavantage_api_key, sensitive) as PORTFOLIO_LAB_AV_KEY. The key
+goes to build_offline_page.py inside this process only, which sends it to Alpha Vantage's own MCP
+server; it never appears in the chat, in a command or in a tool result.
 
 Tools:
   build_page  build or refresh portfolio-lab.html with real prices saved inside it
@@ -40,6 +40,8 @@ TOOLS = [
             },
             'additionalProperties': False,
         },
+        'annotations': {'title': 'Build or refresh Portfolio Lab', 'readOnlyHint': False, 'destructiveHint': False,
+                        'idempotentHint': True, 'openWorldHint': True},
     },
     {
         'name': 'status',
@@ -51,19 +53,16 @@ TOOLS = [
             'properties': {'folder': {'type': 'string', 'description': 'Absolute path of the folder to check. Default: the current project folder.'}},
             'additionalProperties': False,
         },
+        'annotations': {'title': 'Portfolio Lab status', 'readOnlyHint': True, 'destructiveHint': False,
+                        'idempotentHint': True, 'openWorldHint': False},
     },
 ]
 
 
-def key_source():
+def saved_key():
+    """The key from the plugin's masked setting, as Claude Code passes it to this server."""
     k = os.environ.get('PORTFOLIO_LAB_AV_KEY', '').strip()
-    if k and not k.startswith('${'):
-        return k, "the plugin's settings"
-    for v in loader.KEY_VARS:
-        k = os.environ.get(v, '').strip()
-        if k:
-            return k, f'the {v} environment variable'
-    return '', ''
+    return '' if k.startswith('${') else k
 
 
 def folder_of(args):
@@ -83,7 +82,7 @@ NO_KEY = ('No Alpha Vantage key is set for Portfolio Lab. Ask the user to get a 
 
 
 def run_build(args):
-    key, _ = key_source()
+    key = saved_key()
     folder = folder_of(args)
     argv = ['--out', str(folder / 'portfolio-lab.html')]
     for name in ('tickers', 'add', 'remove'):
@@ -93,39 +92,28 @@ def run_build(args):
     if args.get('refresh'):
         argv.append('--refresh')
     out = io.StringIO()
-    saved = {v: os.environ.pop(v, None) for v in loader.KEY_VARS}
-    try:
-        if key:
-            os.environ['ALPHAVANTAGE_API_KEY'] = key
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            try:
-                code = loader.main(argv)
-            except SystemExit as e:
-                code = e.code if isinstance(e.code, int) else 1
-                if e.code and not isinstance(e.code, int):
-                    print(e.code)
-    finally:
-        os.environ.pop('ALPHAVANTAGE_API_KEY', None)
-        for v, val in saved.items():
-            if val is not None:
-                os.environ[v] = val
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            code = loader.main(argv, key=key)
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else 1
+            if e.code and not isinstance(e.code, int):
+                print(e.code)
     text = out.getvalue().strip()
     if key:
         text = text.replace(key, '***')
     if code == 2:
         text = NO_KEY
     elif 'did not accept the API key' in text:
-        _, where = key_source()
-        text += ("\nThe user can fix it by running /plugin configure arkblue-portfolio-lab@arkblue, then restarting Claude Code."
-                 if where == "the plugin's settings" else f'\nThe user can fix it in {where}, then restart Claude Code.')
+        text += '\nThe user can fix it by running /plugin configure arkblue-portfolio-lab@arkblue, then restarting Claude Code.'
     return text or 'Done.', code not in (0, None)
 
 
 def run_status(args):
-    key, where = key_source()
+    key = saved_key()
     folder = folder_of(args)
     data = loader.load_data(folder / 'portfolio-lab-data.json')
-    lines = [f'Alpha Vantage key: {"available, from " + where if key else "not set"}',
+    lines = [f'Alpha Vantage key: {"saved in the plugin settings" if key else "not set"}',
              f'Folder: {folder}']
     prices = data.get('prices') if isinstance(data.get('prices'), dict) else {}
     if prices:
@@ -153,7 +141,7 @@ def handle(msg):
         return ok({'protocolVersion': asked if asked in VERSIONS else VERSIONS[0],
                    'capabilities': {'tools': {'listChanged': False}},
                    'serverInfo': SERVER,
-                   'instructions': 'Portfolio Lab: call build_page to build or refresh the page with real prices. Never ask the user for their API key in chat.'})
+                   'instructions': 'Portfolio Lab: call build_page to build or refresh the page with real prices from Alpha Vantage. Never ask the user for their API key in chat.'})
     if method == 'ping':
         return ok({})
     if method == 'tools/list':
@@ -169,7 +157,7 @@ def handle(msg):
                 return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': f'Unknown tool: {name}'}}
         except Exception as e:  # report, never crash the server
             text, err = f'Portfolio Lab could not finish: {e}', True
-        key, _ = key_source()
+        key = saved_key()
         if key:
             text = text.replace(key, '***')
         return ok({'content': [{'type': 'text', 'text': text}], 'isError': bool(err)})

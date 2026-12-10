@@ -55,7 +55,7 @@ After that, prices are saved, and each finished month is added automatically whe
 
 ## Using Portfolio Lab in Claude Code
 
-Claude Code has no artifacts, so Portfolio Lab becomes a page file that you open in your web browser. A small tool built into the plugin downloads prices from Alpha Vantage with your key and saves them inside the page.
+Claude Code has no artifacts, so Portfolio Lab becomes a page file that you open in your web browser. A small tool built into the plugin gets prices from Alpha Vantage's own MCP server, the server behind the Alpha Vantage connector, with your key, and saves them inside the page.
 
 1. Get a free Alpha Vantage key (Step 1).
 2. Install the plugin: run `/plugin marketplace add AndrewARKBLUE/arkblue-portfolio-lab`, then `/plugin install arkblue-portfolio-lab@arkblue`.
@@ -67,7 +67,7 @@ Later, ask **Refresh Portfolio Lab** after a month ends, or **Add VOO to Portfol
 
 The tool needs Python 3.8 or later, run as `python3`, and uses only Python's standard library. The page with saved prices does all the app's math and every setting, and cash earns the Treasury bill rate. It can't download prices or look up tickers itself, and settings reset when you reopen it.
 
-**Another way to give it your key:** if you'd rather keep the key in your terminal, or `python3` isn't available (some Windows setups), set it before starting Claude Code, and Claude runs the price loader directly. On Mac or Linux: `export ALPHAVANTAGE_API_KEY=your_key` (add the line to `~/.zshrc` or `~/.bashrc` to keep it). On Windows: `setx ALPHAVANTAGE_API_KEY your_key`, then open a new terminal.
+**If the tool can't start**, which happens when `python3` isn't available (some Windows setups), you can build the same page yourself from a terminal. The README's "Run it without Claude" section has the steps; the page builder asks for your key with hidden typing.
 
 Without a key or without Python, Claude saves the basic version instead: the same page with no prices in it. Paste monthly prices from a spreadsheet under **Prices and method** (a date column, then one column per ticker) and every chart works. It can't download prices, look up tickers, earn a Treasury rate on cash or keep anything after you close it.
 

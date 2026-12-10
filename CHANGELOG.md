@@ -2,6 +2,16 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-10
+
+Changes made before submitting to Anthropic's plugin directory.
+
+- Claude Code: prices now come from Alpha Vantage's own MCP server (`mcp.alphavantage.co`), the server behind the Alpha Vantage connector, instead of its web API
+- The Alpha Vantage key is collected only through the plugin's masked setting. The `ALPHAVANTAGE_API_KEY` environment variable is no longer read; when you run the page builder yourself, it asks for the key with hidden typing
+- Added a privacy policy ([PRIVACY.md](PRIVACY.md)), example prompts in the README, and made-up sample prices for trying the app without a key
+- README images use Markdown syntax; the built-in tool's two tools declare their behavior with MCP annotations
+- New test of the connection to Alpha Vantage's MCP server against a local stand-in
+
 ## [1.0.0] - 2026-12-10
 
 First public release.

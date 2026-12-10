@@ -8,6 +8,7 @@ These scripts are for developers. The plugin never runs them, and GitHub runs th
 | `check_optimizer.js` | Loads the optimizer functions and the bundled javascript-lp-solver straight from `skills/portfolio-lab/assets/portfolio-lab.html` and compares each answer with CVXPY's |
 | `check_page.js` | Checks that the page loads nothing from other websites and that its bundled solver works |
 | `check_loader.py` | Runs the Claude Code price loader against a stand-in for Alpha Vantage: first build, no re-download in the same month, added and removed tickers, unknown tickers, the rate limit, a rejected key, a missing key, and that the key is never printed |
+| `check_mcp_client.py` | Runs the page builder against a stand-in for Alpha Vantage's MCP server on this computer: the handshake, session id, replies as JSON or server-sent events, tool errors, the rate limit and a rejected key |
 | `check_mcp_server.py` | Runs the plugin's built-in Claude Code tool: the MCP handshake over stdio, its two tools, the key from the plugin's settings or the terminal, a missing or rejected key, and that the key never appears in a tool result |
 
 ```bash
@@ -17,6 +18,7 @@ python make_cases.py            # writes cases.json with 18 reference answers
 node check_optimizer.js         # prints the gap for each case and PASS or FAIL
 node check_page.js              # PASS or FAIL
 python check_loader.py          # PASS or FAIL for each loader check
+python check_mcp_client.py      # PASS or FAIL for each connection check
 python check_mcp_server.py      # PASS or FAIL for each built-in tool check
 ```
 

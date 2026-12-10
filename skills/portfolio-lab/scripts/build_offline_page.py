@@ -2,29 +2,31 @@
 """Build a Portfolio Lab page with real prices saved inside it, for Claude Code and other places
 without Claude's artifacts.
 
-It downloads monthly adjusted prices and the 3-month Treasury bill rate from Alpha Vantage, using the
-key in the ALPHAVANTAGE_API_KEY environment variable, and writes them into a copy of the app. The
-copy opens in any web browser and works without Claude. Prices are also kept in a small data file next
-to the page, so later runs only download months and tickers that are new.
+It gets monthly adjusted prices and the 3-month Treasury bill rate from Alpha Vantage's own MCP server
+(mcp.alphavantage.co, the server behind the Alpha Vantage connector in Claude's directory) with the
+user's own key, and writes them into a copy of the app. The copy opens in any web browser and works
+without Claude. Prices are also kept in a small data file next to the page, so later runs only
+download months and tickers that are new.
 
-The key is read from the environment and sent only to Alpha Vantage. It is never printed or saved.
-Python 3.8+ standard library only; nothing to install.
+The key comes from Portfolio Lab's built-in Claude Code tool (which gets it from the plugin's masked
+setting) or, when you run this file yourself, from a hidden prompt. It is sent only to Alpha Vantage,
+and never printed or saved. Python 3.8+ standard library only; nothing to install.
 
 Usage:
   python3 build_offline_page.py                         # default tickers, ./portfolio-lab.html
   python3 build_offline_page.py --tickers VOO,QQQ,AAPL  # choose tickers (replaces the list)
   python3 build_offline_page.py --add TSLA --remove XOM # change the saved list
-  python3 build_offline_page.py --check                 # is Python fine and is a key set?
+  python3 build_offline_page.py --check                 # is Python fine and is the app file there?
 """
-import argparse, csv, datetime as dt, io, json, os, re, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, csv, datetime as dt, getpass, io, json, re, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE.parent / 'assets' / 'portfolio-lab.html'
-BASE = 'https://www.alphavantage.co/query'
+MCP_URL = 'https://mcp.alphavantage.co/mcp'   # Alpha Vantage's own MCP server (Streamable HTTP)
+PROTOCOL = '2025-06-18'
 DEFAULT = ['SPY', 'QQQ', 'VNQ', 'TLT', 'GLD', 'AAPL', 'MSFT', 'NVDA', 'JPM', 'XOM']
 TICKER = re.compile(r'^[A-Z0-9][A-Z0-9.\-]{0,14}$')
-KEY_VARS = ('ALPHAVANTAGE_API_KEY', 'ALPHA_VANTAGE_API_KEY')
 PAUSE = 1.3          # the free plan allows about 1 request per second
 MAX_TICKERS = 20
 
@@ -56,49 +58,154 @@ def last_finished_month():
     return month(first - dt.timedelta(days=1))
 
 
-def api_key():
-    for v in KEY_VARS:
-        k = os.environ.get(v, '').strip()
-        if k:
-            return k
-    return ''
+def ask_key():
+    """Ask for the key with hidden typing, only when someone is at a terminal."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return ''
+    try:
+        return getpass.getpass('Alpha Vantage API key (typing is hidden): ').strip()
+    except (EOFError, KeyboardInterrupt):
+        return ''
+
+
+class ToolError(Exception):
+    """Alpha Vantage's MCP server reported an error for one tool call."""
+
+
+def _replies(body, ctype):
+    """JSON-RPC messages in a Streamable HTTP reply: plain JSON or a stream of server-sent events."""
+    body = body.strip()
+    if not body:
+        return []
+    if 'text/event-stream' in ctype or body.startswith(('event:', 'data:', 'id:', ':')):
+        out, data = [], []
+        for line in body.splitlines() + ['']:
+            if line.startswith('data:'):
+                data.append(line[5:].lstrip())
+            elif not line.strip() and data:
+                try:
+                    out.append(json.loads('\n'.join(data)))
+                except ValueError:
+                    pass
+                data = []
+        return out
+    j = json.loads(body)
+    return j if isinstance(j, list) else [j]
+
+
+class Session:
+    """A minimal MCP client for Alpha Vantage's server: initialize once, then call tools."""
+
+    def __init__(self, key):
+        self.key, self.sid, self.version, self.n = key, None, PROTOCOL, 0
+
+    def _post(self, msg):
+        url = MCP_URL + '?' + urllib.parse.urlencode({'apikey': self.key})
+        headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream',
+                   'User-Agent': 'portfolio-lab-claude-plugin', 'MCP-Protocol-Version': self.version}
+        if self.sid:
+            headers['Mcp-Session-Id'] = self.sid
+        req = urllib.request.Request(url, data=json.dumps(msg).encode(), headers=headers, method='POST')
+        with urllib.request.urlopen(req, timeout=60) as r:
+            self.sid = r.headers.get('Mcp-Session-Id') or self.sid
+            return r.read().decode('utf-8', 'replace'), r.headers.get('Content-Type', '')
+
+    def request(self, method, params):
+        self.n += 1
+        body, ctype = self._post({'jsonrpc': '2.0', 'id': self.n, 'method': method, 'params': params})
+        for m in _replies(body, ctype):
+            if m.get('id') == self.n:
+                if 'error' in m:
+                    raise ToolError(str((m['error'] or {}).get('message') or m['error']))
+                return m.get('result') or {}
+        raise ToolError('no reply from Alpha Vantage')
+
+    def start(self):
+        r = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {},
+                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.1.0'}})
+        self.version = r.get('protocolVersion') or PROTOCOL
+        self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+
+    def tool(self, name, args):
+        r = self.request('tools/call', {'name': name, 'arguments': args})
+        texts = [b.get('text', '') for b in r.get('content') or [] if isinstance(b, dict) and b.get('type') == 'text']
+        sc = r.get('structuredContent')
+        if not any(t.strip() for t in texts) and sc is not None:
+            texts = [sc if isinstance(sc, str) else json.dumps(sc)]
+        text = next((t for t in texts if re.match(r'\s*timestamp\s*,', t, re.I)), '\n'.join(texts))
+        if isinstance(sc, dict) and not re.match(r'\s*timestamp', text, re.I):
+            csv_inside = next((v for v in sc.values() if isinstance(v, str) and re.match(r'\s*timestamp\s*,', v, re.I)), None)
+            text = csv_inside or text
+        if r.get('isError'):
+            raise ToolError(text)
+        return text
+
+
+_session = None
 
 
 def fetch_text(params):
-    """GET one Alpha Vantage query and return the reply as text."""
-    url = BASE + '?' + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={'User-Agent': 'portfolio-lab-claude-plugin'})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode('utf-8', 'replace')
+    """Call one Alpha Vantage tool, named by params['function'], and return its reply as text."""
+    global _session
+    params = dict(params)
+    key, name = params.pop('apikey'), params.pop('function')
+    if _session is None or _session.key != key:
+        _session = Session(key)
+        _session.start()
+    return _session.tool(name, {**params, 'return_full_data': True})
+
+
+BAD_KEY = 'Alpha Vantage did not accept the API key. Check that it was copied correctly.'
+LIMIT = 'Alpha Vantage free-plan limit reached (about 25 requests a day). Try again later; prices loaded so far are kept.'
+
+
+def classify(msg, key, unknown_ticker=False):
+    """Turn an error message from Alpha Vantage into Stop (for every request) or Skip (this ticker)."""
+    msg = str(msg).replace(key, '***') if key else str(msg)
+    low = msg.lower()
+    if 'apikey' in low or ('api key' in low and any(w in low for w in ('invalid', 'missing', 'not valid', 'unauthor'))):
+        raise Stop(BAD_KEY)
+    if any(w in low for w in ('rate limit', 'rate_limit', 'requests per', 'spreading out', 'call frequency', 'too many requests')):
+        raise Stop(LIMIT)
+    if 'premium' in low or 'entitled' in low:
+        raise Skip('needs a paid Alpha Vantage plan')
+    if unknown_ticker or 'invalid api call' in low:
+        raise Skip('Alpha Vantage does not know this ticker')
+    raise Skip(msg[:160] or 'unexpected reply from Alpha Vantage')
 
 
 def call(params, key):
     try:
         text = fetch_text({**params, 'apikey': key})
+    except ToolError as e:
+        s = str(e).lstrip()
+        if s.startswith('{'):
+            text = s
+        else:
+            classify(s, key)
     except urllib.error.HTTPError as e:
-        raise Skip(f'Alpha Vantage answered HTTP {e.code}') from None
+        if e.code in (401, 403):
+            raise Stop(BAD_KEY) from None
+        if e.code == 429:
+            raise Stop(LIMIT) from None
+        raise Stop(f'Alpha Vantage answered HTTP {e.code}. Try again later.') from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         reason = getattr(e, 'reason', e)
         if isinstance(reason, ssl.SSLCertVerificationError) or 'CERTIFICATE_VERIFY_FAILED' in str(reason):
             raise Stop(CERT_HELP) from None
         raise Stop(f'Could not reach Alpha Vantage ({str(reason).replace(key, "***")}). Check the internet connection.') from None
+    except ValueError:
+        raise Skip('unexpected reply from Alpha Vantage') from None
     s = text.lstrip()
     if s.startswith('{'):
         try:
             j = json.loads(s)
         except ValueError:
             j = {}
-        msg = str(j.get('Error Message') or j.get('Information') or j.get('Note') or '').replace(key, '***')
-        low = msg.lower()
-        if 'apikey' in low or ('api key' in low and ('invalid' in low or 'missing' in low)):
-            raise Stop('Alpha Vantage did not accept the API key. Check that it was copied correctly.')
-        if any(w in low for w in ('rate limit', 'requests per', 'spreading out', 'call frequency')):
-            raise Stop('Alpha Vantage free-plan limit reached (about 25 requests a day). Try again later; prices loaded so far are kept.')
-        if 'premium' in low:
-            raise Skip('needs a paid Alpha Vantage plan')
-        if j.get('Error Message'):
-            raise Skip('Alpha Vantage does not know this ticker')
-        raise Skip(msg[:160] or 'unexpected reply from Alpha Vantage')
+        err = j.get('error') if isinstance(j.get('error'), dict) else {}
+        msg = j.get('Error Message') or j.get('Information') or j.get('Note') or \
+            ' '.join(str(err.get(k, '')) for k in ('type', 'message')).strip()
+        classify(msg, key, unknown_ticker=bool(j.get('Error Message')))
     return text
 
 
@@ -180,14 +287,15 @@ def build_page(data, out):
     out.write_text(html.replace('</head>', tag + '</head>'), encoding='utf-8')
 
 
-def main(argv=None):
+def main(argv=None, key=None):
+    """key: given by the built-in Claude Code tool ('' when none is saved). None: ask in the terminal."""
     ap = argparse.ArgumentParser(description='Build Portfolio Lab with real Alpha Vantage prices saved inside the page.')
     ap.add_argument('--tickers', help='comma-separated tickers; replaces the saved list')
     ap.add_argument('--add', help='tickers to add to the saved list')
     ap.add_argument('--remove', help='tickers to remove from the saved list')
     ap.add_argument('--out', default='portfolio-lab.html', help='where to write the page (default: ./portfolio-lab.html)')
     ap.add_argument('--refresh', action='store_true', help='download every ticker again, even if its prices are current')
-    ap.add_argument('--check', action='store_true', help='only check Python, the template and whether a key is set')
+    ap.add_argument('--check', action='store_true', help='only check Python and the app file')
     a = ap.parse_args(argv)
 
     out = Path(a.out).expanduser().resolve()
@@ -197,7 +305,7 @@ def main(argv=None):
     if a.check:
         print(f'Python {sys.version.split()[0]}: OK')
         print(f'App template: {"found" if TEMPLATE.exists() else "MISSING"}')
-        print('Alpha Vantage key: ' + ('set' if api_key() else 'not set (set ALPHAVANTAGE_API_KEY)'))
+        print('Alpha Vantage key: asked for when prices need downloading (typing is hidden)')
         print(f'Saved prices: {data_file if data_file.exists() else "none yet"}')
         return 0 if TEMPLATE.exists() else 1
 
@@ -221,14 +329,16 @@ def main(argv=None):
     need = [t for t in tickers if a.refresh or stale(prices.get(t))]
     tbill = data.get('tbill') if isinstance(data.get('tbill'), dict) else None
     need_tb = a.refresh or stale(tbill)
-    key = api_key()
     problems, unknown, used, stopped = {}, [], 0, ''
+    if key is None:
+        key = ask_key() if (need or need_tb) else ''
+    key = (key or '').strip()
 
     if (need or need_tb) and not key:
         if not any(t in prices for t in tickers):
-            print('No Alpha Vantage key found. Set ALPHAVANTAGE_API_KEY in your terminal, restart Claude Code, then run this again.', file=sys.stderr)
+            print('No Alpha Vantage key was given. Run this in a terminal and type your key when asked.', file=sys.stderr)
             return 2
-        stopped = 'No Alpha Vantage key found, so saved prices were used without updating.'
+        stopped = 'No Alpha Vantage key was given, so saved prices were used without updating.'
         need, need_tb = [], False
 
     for i, t in enumerate(need):
