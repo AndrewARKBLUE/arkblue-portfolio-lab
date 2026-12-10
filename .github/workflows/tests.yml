@@ -1,0 +1,48 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Optimizer and page checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install CVXPY
+        run: pip install cvxpy numpy
+
+      - name: Make reference answers with CVXPY and HiGHS
+        working-directory: tests
+        run: python make_cases.py
+
+      - name: Check the in-browser optimizer against CVXPY
+        working-directory: tests
+        run: node check_optimizer.js
+
+      - name: Check the page loads nothing from other websites
+        working-directory: tests
+        run: node check_page.js
+
+      - name: Check the Claude Code price loader
+        working-directory: tests
+        run: python check_loader.py
+
+      - name: Check the built-in Claude Code tool
+        working-directory: tests
+        run: python check_mcp_server.py

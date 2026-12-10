@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio Lab</title>
+<!-- Portfolio Lab · MIT License · built from the arkblue-portfolio-lab Claude plugin. Mean-CVaR model after NVIDIA's Quantitative Portfolio Optimization developer example. -->
+<meta name="claude:search" content="A personal portfolio optimizer that finds the mix of stocks and funds with the best return for the downside risk you choose, using the Mean-CVaR method from NVIDIA's quantitative portfolio example. Pick tickers, turn a risk dial, and read allocation bars, a risk-return frontier chart and a walk-forward backtest against equal weight and the S&P 500. It saves runs and keeps your settings between visits. Also called an asset allocation calculator or risk-return tool.">
+<style>
+/* VOICE: a newspaper graphics desk for a money tool: calm, exact, result first.
+   IDEA: a fund factsheet that recalculates as you turn the risk dial.
+   PICTURE: big allocation bars beside the controls; frontier and backtest charts at real size.
+   COLOUR/TYPE: sky field #4fb3e8, white, ink #10223a, orange #ff7a1a marks your portfolio; built-in fonts only (headings: Avenir Next / Segoe UI Variable Display; text: system-ui).
+   LAYOUT: sky band with finding and figures; controls | allocation; frontier; backtest; video pack; runs; data. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb2c8);--sky:light-dark(#4fb3e8,#123a5a);--soft:light-dark(#eef6fc,#10213a);--line:light-dark(#d5e1ec,#24395a);--or:#ff7a1a;--ori:light-dark(#b84a00,#ffa15c);--deep:light-dark(#10223a,#06101d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+:root{--text:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--display:"Avenir Next",Avenir,"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--text);overflow-x:clip}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3vw,34px)}h3{font-size:18px;margin:22px 0 8px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid currentColor;background:transparent;cursor:pointer;font-weight:600}.btn.pri{background:var(--or);border-color:var(--or);color:#10223a}.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}.note{font-size:13px;color:var(--mute)}.lead{color:var(--mute);max-width:68ch;margin:10px 0 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{background:var(--sky);color:var(--ink)}
+.kick{margin:0 0 14px;font-weight:500}
+#finding{font-size:clamp(30px,4.4vw,50px);max-width:22ch}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:30px}
+.fg b{display:block;font:600 clamp(30px,3.6vw,46px)/1 var(--display);font-variant-numeric:tabular-nums}
+.fg span{display:block;margin-top:8px;font-weight:600;font-size:15px}.fg small{display:block;font-size:13px;opacity:.85;margin-top:2px}
+#status{margin:22px 0 0;font-size:14px;min-height:1.5em}
+@media(max-width:760px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band hero"><div class="wrap">
+  <p class="kick">Portfolio Lab · NVIDIA's Mean-CVaR portfolio method, run in your browser on your own tickers</p>
+  <h1 id="finding">Finding your best mix…</h1>
+  <div class="figs" id="figs"></div>
+  <p id="status" role="status">Loading saved prices…</p>
+</div></section>
+
+<style>
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:start}
+.ctl{background:var(--soft);border-radius:16px;padding:22px}
+.ctl label,.lbl{display:block;font-weight:600;margin:20px 0 6px}.ctl label:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:2px;padding-left:12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:600;font-size:14px}
+.chip.wait{opacity:.6}.chip.bad{border-color:var(--ori);color:var(--ori)}
+.chip button{border:0;background:none;width:36px;height:36px;cursor:pointer;font-size:18px;border-radius:999px}
+#srch{display:grid;gap:6px;margin-top:6px}.hit{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer}.hit small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.ctl select{width:100%}
+input[type=text],select,textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+#tin{width:14em}
+input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:-6px}
+.val{float:right;font-weight:600;color:var(--ori);font-variant-numeric:tabular-nums}
+.pre{margin-top:8px}.pre .btn{min-height:40px;padding:0 12px;font-size:14px}
+.mon{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:20px}.dol{position:relative}.dol span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute)}.dol input{width:100%;padding-left:26px;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:4.2em minmax(0,1fr) 5.6em;gap:12px;align-items:center;padding:5px 0}.bar b small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.bar .s{font-weight:600}.bar .t{height:30px;background:var(--soft);border-radius:6px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--or);border-radius:6px}
+.bar.cash .t i{background:var(--mute)}.bar b{text-align:right;font-variant-numeric:tabular-nums}
+#bump{color:var(--ori)}
+@media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}.alloc{order:-1}}
+</style>
+<section class="band"><div class="wrap tool">
+  <form class="ctl" id="ctl" onsubmit="return false">
+    <div class="mon"><div><label for="amt">Amount to invest</label><div class="dol"><span>$</span><input id="amt" type="text" inputmode="decimal" autocomplete="off"></div></div><div><label for="mo">Add each month</label><div class="dol"><span>$</span><input id="mo" type="text" inputmode="decimal" autocomplete="off"></div></div></div>
+    <label for="tin">Tickers <span class="note">(stocks or ETFs, up to 20)</span></label>
+    <div class="chips" id="chips"></div>
+    <div class="row"><input id="tin" type="text" maxlength="60" placeholder="Ticker or company name" autocomplete="off" spellcheck="false"><button class="btn" id="tadd" type="button">Add</button><button class="btn" id="tfind" type="button">Find by name</button></div>
+    <div id="srch"></div>
+    <label for="risk">Risk dial <span class="val" id="riskv"></span></label>
+    <input id="risk" type="range" min="0" max="100" step="1">
+    <div class="ends"><span>Chase return</span><span>Protect the downside</span></div>
+    <div class="row pre"><button class="btn" type="button" data-r="27">Aggressive</button><button class="btn" type="button" data-r="50">Balanced</button><button class="btn" type="button" data-r="73">Cautious</button></div>
+    <label for="wmax">Most in any one holding <span class="val" id="wmaxv"></span></label>
+    <input id="wmax" type="range" min="10" max="100" step="5">
+    <label for="cash">Cash allowed <span class="val" id="cashv"></span></label>
+    <input id="cash" type="range" min="0" max="100" step="5">
+    <p class="note" id="cashnote" style="margin:2px 0 0"></p>
+    <label for="years">History to learn from</label>
+    <select id="years"><option value="5">Last 5 years</option><option value="10">Last 10 years</option><option value="15">Last 15 years</option><option value="20">Last 20 years</option></select>
+    <label for="scen">Scenarios</label>
+    <select id="scen"><option value="kde">1,000 generated from your history (NVIDIA-style)</option><option value="hist">Real past months only</option></select>
+  </form>
+  <div class="alloc">
+    <h2>Your mix</h2>
+    <p class="note" id="mixnote">Weights the optimizer picked for your settings.</p>
+    <div id="bars"></div>
+    <p class="note" id="bump"></p>
+    <div class="row" style="margin-top:14px"><button class="btn pri" id="save" type="button">Save this run</button><span class="note" id="savemsg"></span></div>
+  </div>
+</div></section>
+
+<style>
+.pfigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin:24px 0 18px}
+.pfigs b{display:block;font:600 clamp(26px,3vw,38px)/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.pfigs span{display:block;margin-top:6px;font-weight:600;font-size:15px}.pfigs small{display:block;font-size:13px;color:var(--mute)}
+.pfigs .mid b{color:var(--ori)}
+@media(max-width:760px){.pfigs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band"><div class="wrap">
+  <h2 id="projh">What could happen</h2>
+  <p class="lead">Your mix is replayed 2,000 times through the same past months it learned from, shuffled in 12-month chunks so crashes and rallies stay together. You get a range of outcomes, not a promise.</p>
+  <div class="row" style="margin-top:16px"><label for="hz" style="font-weight:600">Years ahead</label><select id="hz"><option value="1">1 year</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option><option value="20">20 years</option></select></div>
+  <div class="pfigs" id="pfigs"></div>
+  <div class="key"><span><i style="background:var(--or)"></i>Middle outcome</span><span><i style="background:var(--or);opacity:.45;height:10px"></i>Middle half of replays</span><span><i style="background:var(--or);opacity:.2;height:10px"></i>8 in 10 replays</span><span><i style="background:var(--ink);height:2px"></i>What you put in</span></div>
+  <div class="fig" style="margin-top:8px"><svg id="proj" role="img" aria-label="Range of possible portfolio values over time"></svg></div>
+  <p class="note" id="projnote" style="max-width:75ch"></p>
+</div></section>
+
+<style>.two{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:clamp(20px,3vw,40px);margin-top:22px}.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.key i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="band" style="background:var(--soft)"><div class="wrap">
+  <h2 id="fronth">Return against bad-month risk</h2>
+  <div class="two">
+    <div class="fig"><svg id="front" role="img" aria-label="Efficient frontier chart"></svg></div>
+    <div><p style="margin-top:0">Each dot is one ticker on its own. The line is the best return you can get for each level of downside risk. The orange dot is <b>your mix</b>; the hollow dot is an equal split across your tickers.</p><p class="note">Across: average loss in the worst 5% of months (CVaR 95%). Up: expected yearly return, from the same months.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="bth">Walk-forward test</h2>
+  <p class="lead">Every 12 months the optimizer re-picks weights using only the 5 years before that date, then holds them. It never sees the future months it's tested on.</p>
+  <div class="key" style="margin-top:16px"><span><i style="background:var(--or)"></i>Your settings</span><span><i style="background:var(--ink)"></i>Equal weight</span><span><i style="background:#4fb3e8"></i>SPY (S&amp;P 500)</span></div>
+  <div class="fig" style="margin-top:8px"><svg id="bt" role="img" aria-label="Growth of 10,000 dollars chart"></svg></div>
+  <div class="scroll"><table id="btt" class="stack" style="margin-top:14px"></table></div>
+</div></section>
+
+
+<section class="band"><div class="wrap">
+  <h2>Saved runs</h2>
+  <p class="lead">Load one to put its tickers and settings back, re-run on the latest prices.</p>
+  <div class="scroll"><table id="runs" class="stack" style="margin-top:14px"></table></div>
+</div></section>
+
+<section class="band" style="background:var(--soft)"><div class="wrap">
+  <h2>Prices and method</h2>
+  <p class="lead">Monthly closes adjusted for dividends and splits, from your Alpha Vantage connector, kept in this app's storage so they load instantly next time. The month in progress is left out, and each finished month is added automatically the next time the app is open.</p>
+  <div class="row" style="margin-top:14px"><button class="btn" id="refresh" type="button">Refresh prices</button><button class="btn" id="install" type="button" hidden>Install as desktop app</button><span class="note" id="refmsg"></span></div>
+  <div class="scroll"><table id="pt" class="stack" style="margin-top:14px"></table></div>
+  <details id="csvbox" style="margin-top:18px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Paste your own monthly prices instead</summary>
+    <p class="note">First column a date (YYYY-MM or YYYY-MM-DD), one column per ticker of month-end closes, a header row with the tickers.</p>
+    <textarea id="csv" rows="6" style="width:100%" placeholder="date,SPY,QQQ&#10;2024-01-31,482.88,423.81"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" id="usecsv" type="button">Use these prices</button><span class="note" id="csvmsg"></span></div>
+  </details>
+  <h3>How the numbers are made</h3>
+  <p style="max-width:75ch">This is the Mean-CVaR model from NVIDIA's Quantitative Portfolio Optimization developer example: it picks weights that maximize expected return minus your risk dial times CVaR, the average loss in the worst 5% of months, with NVIDIA's own scaling of the dial. By default it also copies NVIDIA's scenario step: it fits a kernel density model to your real months (Gaussian kernel, NVIDIA's default smoothing of 0.01 on log returns) and draws 1,000 new scenario months, each a real month with every holding nudged by a little random noise, so crashes stay crashes and stocks keep moving together. NVIDIA draws 10,000 on a GPU; 1,000 keeps it quick here. The weights are picked on those scenarios, then every number shown is measured on the real months. Switch Scenarios to "Real past months only" to use history alone. NVIDIA solves the optimization with cuOpt on a GPU for thousands of assets; at personal scale the same linear program is solved exactly here in your browser, and it was checked against CVXPY to match within 0.0000000002. Cash earns the 3-month US Treasury bill rate of each past month (Alpha Vantage), so it is fairly compared with your tickers.</p>
+  <p class="note" style="max-width:75ch">Educational tool, not investment advice. Results come from past prices, and past returns don't predict future ones. Check any decision with a licensed advisor.</p>
+</div></section>
+
+<script>
+/* javascript-lp-solver 0.4.24, https://github.com/JWally/jsLPSolver (Unlicense, public domain).
+   Stored inside the page, unchanged, so the app loads nothing from other websites. */
+"object"==typeof exports&&(module.exports=require("./main")),function a(n,o,h){function l(e,t){if(!o[e]){if(!n[e]){var i="function"==typeof require&&require;if(!t&&i)return i(e,!0);if(u)return u(e,!0);var r=new Error("Cannot find module '"+e+"'");throw r.code="MODULE_NOT_FOUND",r}var s=o[e]={exports:{}};n[e][0].call(s.exports,function(t){return l(n[e][1][t]||t)},s,s.exports,a,n,o,h)}return o[e].exports}for(var u="function"==typeof require&&require,t=0;t<h.length;t++)l(h[t]);return l}({1:[function(t,e,i){},{}],2:[function(t,e,i){e.exports=function(t){return t.length?function(t){var e={is_blank:/^\W{0,}$/,is_objective:/(max|min)(imize){0,}\:/i,is_int:/^(?!\/\*)\W{0,}int/i,is_bin:/^(?!\/\*)\W{0,}bin/i,is_constraint:/(\>|\<){0,}\=/i,is_unrestricted:/^\S{0,}unrestricted/i,parse_lhs:/(\-|\+){0,1}\s{0,1}\d{0,}\.{0,}\d{0,}\s{0,}[A-Za-z]\S{0,}/gi,parse_rhs:/(\-|\+){0,1}\d{1,}\.{0,}\d{0,}\W{0,}\;{0,1}$/i,parse_dir:/(\>|\<){0,}\=/gi,parse_int:/[^\s|^\,]+/gi,parse_bin:/[^\s|^\,]+/gi,get_num:/(\-|\+){0,1}(\W|^)\d+\.{0,1}\d{0,}/g,get_word:/[A-Za-z].*/},i={opType:"",optimize:"_obj",constraints:{},variables:{}},r={">=":"min","<=":"max","=":"equal"},s="",a=null,n="",o="",h="",l=0;"string"==typeof t&&(t=t.split("\n"));for(var u=0;u<t.length;u++)if(h="__"+u,s=t[u],0,a=null,e.is_objective.test(s))i.opType=s.match(/(max|min)/gi)[0],(a=s.match(e.parse_lhs).map(function(t){return t.replace(/\s+/,"")}).slice(1)).forEach(function(t){n=null===(n=t.match(e.get_num))?"-"===t.substr(0,1)?-1:1:n[0],n=parseFloat(n),o=t.match(e.get_word)[0].replace(/\;$/,""),i.variables[o]=i.variables[o]||{},i.variables[o]._obj=n});else if(e.is_int.test(s))a=s.match(e.parse_int).slice(1),i.ints=i.ints||{},a.forEach(function(t){t=t.replace(";",""),i.ints[t]=1});else if(e.is_bin.test(s))a=s.match(e.parse_bin).slice(1),i.binaries=i.binaries||{},a.forEach(function(t){t=t.replace(";",""),i.binaries[t]=1});else if(e.is_constraint.test(s)){var d=s.indexOf(":");(a=(-1===d?s:s.slice(d+1)).match(e.parse_lhs).map(function(t){return t.replace(/\s+/,"")})).forEach(function(t){n=null===(n=t.match(e.get_num))?"-"===t.substr(0,1)?-1:1:n[0],n=parseFloat(n),o=t.match(e.get_word)[0],i.variables[o]=i.variables[o]||{},i.variables[o][h]=n}),l=parseFloat(s.match(e.parse_rhs)[0]),s=r[s.match(e.parse_dir)[0]],i.constraints[h]=i.constraints[h]||{},i.constraints[h][s]=l}else e.is_unrestricted.test(s)&&(a=s.match(e.parse_int).slice(1),i.unrestricted=i.unrestricted||{},a.forEach(function(t){t=t.replace(";",""),i.unrestricted[t]=1}));return i}(t):function(t){if(!t)throw new Error("Solver requires a model to operate on");var e="",i={max:"<=",min:">=",equal:"="},r=new RegExp("[^A-Za-z0-9_[{}/.&#$%~'@^]","gi");if(t.opType)for(var s in e+=t.opType+":",t.variables)t.variables[s][s]=t.variables[s][s]?t.variables[s][s]:1,t.variables[s][t.optimize]&&(e+=" "+t.variables[s][t.optimize]+" "+s.replace(r,"_"));else e+="max:";for(var a in e+=";\n\n",t.constraints)for(var n in t.constraints[a])if(void 0!==i[n]){for(var o in t.variables)void 0!==t.variables[o][a]&&(e+=" "+t.variables[o][a]+" "+o.replace(r,"_"));e+=" "+i[n]+" "+t.constraints[a][n],e+=";\n"}if(t.ints)for(var h in e+="\n\n",t.ints)e+="int "+h.replace(r,"_")+";\n";if(t.unrestricted)for(var l in e+="\n\n",t.unrestricted)e+="unrestricted "+l.replace(r,"_")+";\n";return e}(t)}},{}],3:[function(n,t,e){function o(t){return t=(t=(t=t.replace("\\r\\n","\r\n")).split("\r\n")).filter(function(t){return!0!==new RegExp(" 0$","gi").test(t)&&!1!==new RegExp("\\d$","gi").test(t)}).map(function(t){return t.split(/\:{0,1} +(?=\d)/)}).reduce(function(t,e,i){return t[e[0]]=e[1],t},{})}e.reformat=n("./Reformat.js"),e.solve=function(a){return new Promise(function(r,s){"undefined"!=typeof window&&s("Function Not Available in Browser");var t=n("./Reformat.js")(a);a.external||s("Data for this function must be contained in the 'external' attribute. Not seeing anything there."),a.external.binPath||s("No Executable | Binary path provided in arguments as 'binPath'"),a.external.args||s("No arguments array for cli | bash provided on 'args' attribute"),a.external.tempName||s("No 'tempName' given. This is necessary to produce a staging file for the solver to operate on"),n("fs").writeFile(a.external.tempName,t,function(t,e){if(t)s(t);else{var i=n("child_process").execFile;a.external.args.push(a.external.tempName),i(a.external.binPath,a.external.args,function(t,e){if(t)if(1===t.code)r(o(e));else{var i={code:t.code,meaning:{"-2":"Out of Memory",1:"SUBOPTIMAL",2:"INFEASIBLE",3:"UNBOUNDED",4:"DEGENERATE",5:"NUMFAILURE",6:"USER-ABORT",7:"TIMEOUT",9:"PRESOLVED",25:"ACCURACY ERROR",255:"FILE-ERROR"}[t.code],data:e};s(i)}else r(o(e))})}})})}},{"./Reformat.js":2,child_process:1,fs:1}],4:[function(t,e,i){e.exports={lpsolve:t("./lpsolve/main.js")}},{"./lpsolve/main.js":3}],5:[function(t,e,i){var r=t("./Tableau/Tableau.js"),s=(t("./Tableau/branchAndCut.js"),t("./expressions.js")),a=s.Constraint,F=s.Equality,o=s.Variable,h=s.IntegerVariable;s.Term;function n(t,e){this.tableau=new r(t),this.name=e,this.variables=[],this.integerVariables=[],this.unrestrictedVariables={},this.constraints=[],this.nConstraints=0,this.nVariables=0,this.isMinimization=!0,this.tableauInitialized=!1,this.relaxationIndex=1,this.useMIRCuts=!1,this.checkForCycles=!0,this.messages=[]}(e.exports=n).prototype.minimize=function(){return this.isMinimization=!0,this},n.prototype.maximize=function(){return this.isMinimization=!1,this},n.prototype._getNewElementIndex=function(){if(0<this.availableIndexes.length)return this.availableIndexes.pop();var t=this.lastElementIndex;return this.lastElementIndex+=1,t},n.prototype._addConstraint=function(t){var e=t.slack;this.tableau.variablesPerIndex[e.index]=e,this.constraints.push(t),this.nConstraints+=1,!0===this.tableauInitialized&&this.tableau.addConstraint(t)},n.prototype.smallerThan=function(t){var e=new a(t,!0,this.tableau.getNewElementIndex(),this);return this._addConstraint(e),e},n.prototype.greaterThan=function(t){var e=new a(t,!1,this.tableau.getNewElementIndex(),this);return this._addConstraint(e),e},n.prototype.equal=function(t){var e=new a(t,!0,this.tableau.getNewElementIndex(),this);this._addConstraint(e);var i=new a(t,!1,this.tableau.getNewElementIndex(),this);return this._addConstraint(i),new F(e,i)},n.prototype.addVariable=function(t,e,i,r,s){if("string"==typeof s)switch(s){case"required":s=0;break;case"strong":s=1;break;case"medium":s=2;break;case"weak":s=3;break;default:s=0}var a,n=this.tableau.getNewElementIndex();return null==e&&(e="v"+n),null==t&&(t=0),null==s&&(s=0),i?(a=new h(e,t,n,s),this.integerVariables.push(a)):a=new o(e,t,n,s),this.variables.push(a),this.tableau.variablesPerIndex[n]=a,r&&(this.unrestrictedVariables[n]=!0),this.nVariables+=1,!0===this.tableauInitialized&&this.tableau.addVariable(a),a},n.prototype._removeConstraint=function(t){var e=this.constraints.indexOf(t);-1!==e?(this.constraints.splice(e,1),this.nConstraints-=1,!0===this.tableauInitialized&&this.tableau.removeConstraint(t),t.relaxation&&this.removeVariable(t.relaxation)):console.warn("[Model.removeConstraint] Constraint not present in model")},n.prototype.removeConstraint=function(t){return t.isEquality?(this._removeConstraint(t.upperBound),this._removeConstraint(t.lowerBound)):this._removeConstraint(t),this},n.prototype.removeVariable=function(t){var e=this.variables.indexOf(t);if(-1!==e)return this.variables.splice(e,1),!0===this.tableauInitialized&&this.tableau.removeVariable(t),this;console.warn("[Model.removeVariable] Variable not present in model")},n.prototype.updateRightHandSide=function(t,e){return!0===this.tableauInitialized&&this.tableau.updateRightHandSide(t,e),this},n.prototype.updateConstraintCoefficient=function(t,e,i){return!0===this.tableauInitialized&&this.tableau.updateConstraintCoefficient(t,e,i),this},n.prototype.setCost=function(t,e){var i=t-e.cost;return!1===this.isMinimization&&(i=-i),e.cost=t,this.tableau.updateCost(e,i),this},n.prototype.loadJson=function(t){this.isMinimization="max"!==t.opType;for(var e=t.variables,i=t.constraints,r={},s={},a=Object.keys(i),n=a.length,o=0;o<n;o+=1){var h,l,u=a[o],d=i[u],c=d.equal,v=d.weight,p=d.priority,f=void 0!==v||void 0!==p;if(void 0===c){var x=d.min;void 0!==x&&(h=this.greaterThan(x),r[u]=h,f&&h.relax(v,p));var b=d.max;void 0!==b&&(l=this.smallerThan(b),s[u]=l,f&&l.relax(v,p))}else{h=this.greaterThan(c),r[u]=h,l=this.smallerThan(c),s[u]=l;var m=new F(h,l);f&&m.relax(v,p)}}var y=Object.keys(e),I=y.length;this.tolerance=t.tolerance||0,t.timeout&&(this.timeout=t.timeout),t.options&&(t.options.timeout&&(this.timeout=t.options.timeout),0===this.tolerance&&(this.tolerance=t.options.tolerance||0),t.options.useMIRCuts&&(this.useMIRCuts=t.options.useMIRCuts),void 0===t.options.exitOnCycles?this.checkForCycles=!0:this.checkForCycles=t.options.exitOnCycles);for(var g=t.ints||{},w=t.binaries||{},C=t.unrestricted||{},B=t.optimize,V=0;V<I;V+=1){var j=y[V],O=e[j],R=O[B]||0,M=!!w[j],E=!!g[j]||M,_=!!C[j],T=this.addVariable(R,j,E,_);M&&this.smallerThan(1).addTerm(1,T);var S=Object.keys(O);for(o=0;o<S.length;o+=1){var z=S[o];if(z!==B){var P=O[z],N=r[z];void 0!==N&&N.addTerm(P,T);var k=s[z];void 0!==k&&k.addTerm(P,T)}}}return this},n.prototype.getNumberOfIntegerVariables=function(){return this.integerVariables.length},n.prototype.solve=function(){return!1===this.tableauInitialized&&(this.tableau.setModel(this),this.tableauInitialized=!0),this.tableau.solve()},n.prototype.isFeasible=function(){return this.tableau.feasible},n.prototype.save=function(){return this.tableau.save()},n.prototype.restore=function(){return this.tableau.restore()},n.prototype.activateMIRCuts=function(t){this.useMIRCuts=t},n.prototype.debug=function(t){this.checkForCycles=t},n.prototype.log=function(t){return this.tableau.log(t)}},{"./Tableau/Tableau.js":9,"./Tableau/branchAndCut.js":11,"./expressions.js":20}],6:[function(t,e,i){e.exports=function(t,e){var i,r,s,a,n,o=e.optimize,h=JSON.parse(JSON.stringify(e.optimize)),l=Object.keys(e.optimize),u=0,d={},c="",v={},p=[];for(delete e.optimize,r=0;r<l.length;r++)h[l[r]]=0;for(r=0;r<l.length;r++){for(n in e.optimize=l[r],e.opType=o[l[r]],i=t.Solve(e,void 0,void 0,!0),l)if(!e.variables[l[n]])for(a in i[l[n]]=i[l[n]]?i[l[n]]:0,e.variables)e.variables[a][l[n]]&&i[a]&&(i[l[n]]+=i[a]*e.variables[a][l[n]]);for(c="base",s=0;s<l.length;s++)i[l[s]]?c+="-"+(1e3*i[l[s]]|0)/1e3:c+="-0";if(!d[c]){for(d[c]=1,u++,s=0;s<l.length;s++)i[l[s]]&&(h[l[s]]+=i[l[s]]);delete i.feasible,delete i.result,p.push(i)}}for(r=0;r<l.length;r++)e.constraints[l[r]]={equal:h[l[r]]/u};for(r in e.optimize="cheater-"+Math.random(),e.opType="max",e.variables)e.variables[r].cheater=1;for(r in p)for(a in p[r])v[a]=v[a]||{min:1e99,max:-1e99};for(r in v)for(a in p)p[a][r]?(p[a][r]>v[r].max&&(v[r].max=p[a][r]),p[a][r]<v[r].min&&(v[r].min=p[a][r])):(p[a][r]=0,v[r].min=0);return{midpoint:i=t.Solve(e,void 0,void 0,!0),vertices:p,ranges:v}}},{}],7:[function(t,e,i){var a=t("./Solution.js");function r(t,e,i,r,s){a.call(this,t,e,i,r),this.iter=s}(e.exports=r).prototype=Object.create(a.prototype),r.constructor=r},{"./Solution.js":8}],8:[function(t,e,i){function r(t,e,i,r){this.feasible=i,this.evaluation=e,this.bounded=r,this._tableau=t}(e.exports=r).prototype.generateSolutionSet=function(){for(var t={},e=this._tableau,i=e.varIndexByRow,r=e.variablesPerIndex,s=e.matrix,a=e.rhsColumn,n=e.height-1,o=Math.round(1/e.precision),h=1;h<=n;h+=1){var l=r[i[h]];if(void 0!==l&&!0!==l.isSlack){var u=s[h][a];t[l.id]=Math.round((Number.EPSILON+u)*o)/o}}return t}},{}],9:[function(t,e,i){var r=t("./Solution.js"),s=t("./MilpSolution.js");function a(t){this.model=null,this.matrix=null,this.width=0,this.height=0,this.costRowIndex=0,this.rhsColumn=0,this.variablesPerIndex=[],this.unrestrictedVars=null,this.feasible=!0,this.evaluation=0,this.simplexIters=0,this.varIndexByRow=null,this.varIndexByCol=null,this.rowByVarIndex=null,this.colByVarIndex=null,this.precision=t||1e-8,this.optionalObjectives=[],this.objectivesByPriority={},this.savedState=null,this.availableIndexes=[],this.lastElementIndex=0,this.variables=null,this.nVars=0,this.bounded=!0,this.unboundedVarIndex=null,this.branchAndCutIterations=0}function n(t,e){this.priority=t,this.reducedCosts=new Array(e);for(var i=0;i<e;i+=1)this.reducedCosts[i]=0}(e.exports=a).prototype.solve=function(){return 0<this.model.getNumberOfIntegerVariables()?this.branchAndCut():this.simplex(),this.updateVariableValues(),this.getSolution()},n.prototype.copy=function(){var t=new n(this.priority,this.reducedCosts.length);return t.reducedCosts=this.reducedCosts.slice(),t},a.prototype.setOptionalObjective=function(t,e,i){var r=this.objectivesByPriority[t];void 0===r&&(r=new n(t,Math.max(this.width,e+1)),this.objectivesByPriority[t]=r,this.optionalObjectives.push(r),this.optionalObjectives.sort(function(t,e){return t.priority-e.priority}));r.reducedCosts[e]=i},a.prototype.initialize=function(t,e,i,r){this.variables=i,this.unrestrictedVars=r,this.width=t,this.height=e;for(var s=new Array(t),a=0;a<t;a++)s[a]=0;this.matrix=new Array(e);for(var n=0;n<e;n++)this.matrix[n]=s.slice();this.varIndexByRow=new Array(this.height),this.varIndexByCol=new Array(this.width),this.varIndexByRow[0]=-1,this.varIndexByCol[0]=-1,this.nVars=t+e-2,this.rowByVarIndex=new Array(this.nVars),this.colByVarIndex=new Array(this.nVars),this.lastElementIndex=this.nVars},a.prototype._resetMatrix=function(){var t,e,i=this.model.variables,r=this.model.constraints,s=i.length,a=r.length,n=this.matrix[0],o=!0===this.model.isMinimization?-1:1;for(t=0;t<s;t+=1){var h=i[t],l=h.priority,u=o*h.cost;0===l?n[t+1]=u:this.setOptionalObjective(l,t+1,u),e=i[t].index,this.rowByVarIndex[e]=-1,this.colByVarIndex[e]=t+1,this.varIndexByCol[t+1]=e}for(var d=1,c=0;c<a;c+=1){var v,p,f=r[c],x=f.index;this.rowByVarIndex[x]=d,this.colByVarIndex[x]=-1,this.varIndexByRow[d]=x;var b=f.terms,m=b.length,y=this.matrix[d++];if(f.isUpperBound){for(v=0;v<m;v+=1)p=b[v],y[this.colByVarIndex[p.variable.index]]=p.coefficient;y[0]=f.rhs}else{for(v=0;v<m;v+=1)p=b[v],y[this.colByVarIndex[p.variable.index]]=-p.coefficient;y[0]=-f.rhs}}},a.prototype.setModel=function(t){var e=(this.model=t).nVariables+1,i=t.nConstraints+1;return this.initialize(e,i,t.variables,t.unrestrictedVariables),this._resetMatrix(),this},a.prototype.getNewElementIndex=function(){if(0<this.availableIndexes.length)return this.availableIndexes.pop();var t=this.lastElementIndex;return this.lastElementIndex+=1,t},a.prototype.density=function(){for(var t=0,e=this.matrix,i=0;i<this.height;i++)for(var r=e[i],s=0;s<this.width;s++)0!==r[s]&&(t+=1);return t/(this.height*this.width)},a.prototype.setEvaluation=function(){var t=Math.round(1/this.precision),e=this.matrix[this.costRowIndex][this.rhsColumn],i=Math.round((Number.EPSILON+e)*t)/t;this.evaluation=i,0===this.simplexIters&&(this.bestPossibleEval=i)},a.prototype.getSolution=function(){var t=!0===this.model.isMinimization?this.evaluation:-this.evaluation;return 0<this.model.getNumberOfIntegerVariables()?new s(this,t,this.feasible,this.bounded,this.branchAndCutIterations):new r(this,t,this.feasible,this.bounded)}},{"./MilpSolution.js":7,"./Solution.js":8}],10:[function(t,e,i){var n=t("./Tableau.js");n.prototype.copy=function(){var t=new n(this.precision);t.width=this.width,t.height=this.height,t.nVars=this.nVars,t.model=this.model,t.variables=this.variables,t.variablesPerIndex=this.variablesPerIndex,t.unrestrictedVars=this.unrestrictedVars,t.lastElementIndex=this.lastElementIndex,t.varIndexByRow=this.varIndexByRow.slice(),t.varIndexByCol=this.varIndexByCol.slice(),t.rowByVarIndex=this.rowByVarIndex.slice(),t.colByVarIndex=this.colByVarIndex.slice(),t.availableIndexes=this.availableIndexes.slice();for(var e=[],i=0;i<this.optionalObjectives.length;i++)e[i]=this.optionalObjectives[i].copy();t.optionalObjectives=e;for(var r=this.matrix,s=new Array(this.height),a=0;a<this.height;a++)s[a]=r[a].slice();return t.matrix=s,t},n.prototype.save=function(){this.savedState=this.copy()},n.prototype.restore=function(){if(null!==this.savedState){var t,e,i=this.savedState,r=i.matrix;for(this.nVars=i.nVars,this.model=i.model,this.variables=i.variables,this.variablesPerIndex=i.variablesPerIndex,this.unrestrictedVars=i.unrestrictedVars,this.lastElementIndex=i.lastElementIndex,this.width=i.width,this.height=i.height,t=0;t<this.height;t+=1){var s=r[t],a=this.matrix[t];for(e=0;e<this.width;e+=1)a[e]=s[e]}var n=i.varIndexByRow;for(e=0;e<this.height;e+=1)this.varIndexByRow[e]=n[e];for(;this.varIndexByRow.length>this.height;)this.varIndexByRow.pop();var o=i.varIndexByCol;for(t=0;t<this.width;t+=1)this.varIndexByCol[t]=o[t];for(;this.varIndexByCol.length>this.width;)this.varIndexByCol.pop();for(var h=i.rowByVarIndex,l=i.colByVarIndex,u=0;u<this.nVars;u+=1)this.rowByVarIndex[u]=h[u],this.colByVarIndex[u]=l[u];if(0<i.optionalObjectives.length&&0<this.optionalObjectives.length){this.optionalObjectives=[],this.optionalObjectivePerPriority={};for(var d=0;d<i.optionalObjectives.length;d++){var c=i.optionalObjectives[d].copy();this.optionalObjectives[d]=c,this.optionalObjectivePerPriority[c.priority]=c}}}}},{"./Tableau.js":9}],11:[function(t,e,i){var r=t("./Tableau.js");function O(t,e,i){this.type=t,this.varIndex=e,this.value=i}function R(t,e){this.relaxedEvaluation=t,this.cuts=e}function M(t,e){return e.relaxedEvaluation-t.relaxedEvaluation}r.prototype.applyCuts=function(t){if(this.restore(),this.addCutConstraints(t),this.simplex(),this.model.useMIRCuts)for(var e=!0;e;){var i=this.computeFractionalVolume(!0);this.applyMIRCuts(),this.simplex(),.9*i<=this.computeFractionalVolume(!0)&&(e=!1)}},r.prototype.branchAndCut=function(){var t=[],e=0,i=this.model.tolerance,r=!0,s=1e99;this.model.timeout&&(s=Date.now()+this.model.timeout);for(var a=1/0,n=null,o=[],h=0;h<this.optionalObjectives.length;h+=1)o.push(1/0);var l,u=new R(-1/0,[]);for(t.push(u);0<t.length&&!0===r&&Date.now()<s;)if(l=this.model.isMinimization?this.bestPossibleEval*(1+i):this.bestPossibleEval*(1-i),0<i&&a<l&&(r=!1),!((u=t.pop()).relaxedEvaluation>a)){var d=u.cuts;if(this.applyCuts(d),e++,!1!==this.feasible){var c=this.evaluation;if(!(a<c)){if(c===a){for(var v=!0,p=0;p<this.optionalObjectives.length&&!(this.optionalObjectives[p].reducedCosts[0]>o[p]);p+=1)if(this.optionalObjectives[p].reducedCosts[0]<o[p]){v=!1;break}if(v)continue}if(!0===this.isIntegral()){if(this.__isIntegral=!0,1===e)return void(this.branchAndCutIterations=e);n=u,a=c;for(var f=0;f<this.optionalObjectives.length;f+=1)o[f]=this.optionalObjectives[f].reducedCosts[0]}else{1===e&&this.save();for(var x=this.getMostFractionalVar(),b=x.index,m=[],y=[],I=d.length,g=0;g<I;g+=1){var w=d[g];w.varIndex===b?"min"===w.type?y.push(w):m.push(w):(m.push(w),y.push(w))}var C=Math.ceil(x.value),B=Math.floor(x.value),V=new O("min",b,C);m.push(V);var j=new O("max",b,B);y.push(j),t.push(new R(c,m)),t.push(new R(c,y)),t.sort(M)}}}}null!==n&&this.applyCuts(n.cuts),this.branchAndCutIterations=e}},{"./Tableau.js":9}],12:[function(t,e,i){var r=t("./Tableau.js");function d(t,e){this.index=t,this.value=e}r.prototype.getMostFractionalVar=function(){for(var t=0,e=null,i=null,r=this.model.integerVariables,s=r.length,a=0;a<s;a++){var n=r[a].index,o=this.rowByVarIndex[n];if(-1!==o){var h=this.matrix[o][this.rhsColumn],l=Math.abs(h-Math.round(h));t<l&&(t=l,e=n,i=h)}}return new d(e,i)},r.prototype.getFractionalVarWithLowestCost=function(){for(var t=1/0,e=null,i=null,r=this.model.integerVariables,s=r.length,a=0;a<s;a++){var n=r[a],o=n.index,h=this.rowByVarIndex[o];if(-1!==h){var l=this.matrix[h][this.rhsColumn];if(Math.abs(l-Math.round(l))>this.precision){var u=n.cost;u<t&&(t=u,e=o,i=l)}}}return new d(e,i)}},{"./Tableau.js":9}],13:[function(t,e,i){var r=t("./Tableau.js"),b=t("../expressions.js").SlackVariable;r.prototype.addCutConstraints=function(t){for(var e,i=t.length,r=this.height,s=r+i,a=r;a<s;a+=1)void 0===this.matrix[a]&&(this.matrix[a]=this.matrix[a-1].slice());this.height=s,this.nVars=this.width+this.height-2;for(var n=this.width-1,o=0;o<i;o+=1){var h=t[o],l=r+o,u="min"===h.type?-1:1,d=h.varIndex,c=this.rowByVarIndex[d],v=this.matrix[l];if(-1===c){for(v[this.rhsColumn]=u*h.value,e=1;e<=n;e+=1)v[e]=0;v[this.colByVarIndex[d]]=u}else{var p=this.matrix[c],f=p[this.rhsColumn];for(v[this.rhsColumn]=u*(h.value-f),e=1;e<=n;e+=1)v[e]=-u*p[e]}var x=this.getNewElementIndex();this.varIndexByRow[l]=x,this.rowByVarIndex[x]=l,this.colByVarIndex[x]=-1,this.variablesPerIndex[x]=new b("s"+x,x),this.nVars+=1}},r.prototype._addLowerBoundMIRCut=function(t){if(t===this.costRowIndex)return!1;this.model;var e=this.matrix;if(!this.variablesPerIndex[this.varIndexByRow[t]].isInteger)return!1;var i=e[t][this.rhsColumn],r=i-Math.floor(i);if(r<this.precision||1-this.precision<r)return!1;var s=this.height;e[s]=e[s-1].slice(),this.height+=1,this.nVars+=1;var a=this.getNewElementIndex();this.varIndexByRow[s]=a,this.rowByVarIndex[a]=s,this.colByVarIndex[a]=-1,this.variablesPerIndex[a]=new b("s"+a,a),e[s][this.rhsColumn]=Math.floor(i);for(var n=1;n<this.varIndexByCol.length;n+=1){if(this.variablesPerIndex[this.varIndexByCol[n]].isInteger){var o=e[t][n],h=Math.floor(o)+Math.max(0,o-Math.floor(o)-r)/(1-r);e[s][n]=h}else e[s][n]=Math.min(0,e[t][n]/(1-r))}for(var l=0;l<this.width;l+=1)e[s][l]-=e[t][l];return!0},r.prototype._addUpperBoundMIRCut=function(t){if(t===this.costRowIndex)return!1;this.model;var e=this.matrix;if(!this.variablesPerIndex[this.varIndexByRow[t]].isInteger)return!1;var i=e[t][this.rhsColumn],r=i-Math.floor(i);if(r<this.precision||1-this.precision<r)return!1;var s=this.height;e[s]=e[s-1].slice(),this.height+=1,this.nVars+=1;var a=this.getNewElementIndex();this.varIndexByRow[s]=a,this.rowByVarIndex[a]=s,this.colByVarIndex[a]=-1,this.variablesPerIndex[a]=new b("s"+a,a),e[s][this.rhsColumn]=-r;for(var n=1;n<this.varIndexByCol.length;n+=1){var o=this.variablesPerIndex[this.varIndexByCol[n]],h=e[t][n],l=h-Math.floor(h);o.isInteger?e[s][n]=l<=r?-l:-(1-l)*r/l:e[s][n]=0<=h?-h:h*r/(1-r)}return!0},r.prototype.applyMIRCuts=function(){}},{"../expressions.js":20,"./Tableau.js":9}],14:[function(t,e,i){var r=t("./Tableau.js");r.prototype._putInBase=function(t){var e=this.rowByVarIndex[t];if(-1===e){for(var i=this.colByVarIndex[t],r=1;r<this.height;r+=1){var s=this.matrix[r][i];if(s<-this.precision||this.precision<s){e=r;break}}this.pivot(e,i)}return e},r.prototype._takeOutOfBase=function(t){var e=this.colByVarIndex[t];if(-1===e){for(var i=this.rowByVarIndex[t],r=this.matrix[i],s=1;s<this.height;s+=1){var a=r[s];if(a<-this.precision||this.precision<a){e=s;break}}this.pivot(i,e)}return e},r.prototype.updateVariableValues=function(){for(var t=this.variables.length,e=Math.round(1/this.precision),i=0;i<t;i+=1){var r=this.variables[i],s=r.index,a=this.rowByVarIndex[s];if(-1===a)r.value=0;else{var n=this.matrix[a][this.rhsColumn];r.value=Math.round((n+Number.EPSILON)*e)/e}}},r.prototype.updateRightHandSide=function(t,e){var i=this.height-1,r=this.rowByVarIndex[t.index];if(-1===r){for(var s=this.colByVarIndex[t.index],a=0;a<=i;a+=1){var n=this.matrix[a];n[this.rhsColumn]-=e*n[s]}var o=this.optionalObjectives.length;if(0<o)for(var h=0;h<o;h+=1){var l=this.optionalObjectives[h].reducedCosts;l[this.rhsColumn]-=e*l[s]}}else this.matrix[r][this.rhsColumn]-=e},r.prototype.updateConstraintCoefficient=function(t,e,i){if(t.index===e.index)throw new Error("[Tableau.updateConstraintCoefficient] constraint index should not be equal to variable index !");var r=this._putInBase(t.index),s=this.colByVarIndex[e.index];if(-1===s)for(var a=this.rowByVarIndex[e.index],n=0;n<this.width;n+=1)this.matrix[r][n]+=i*this.matrix[a][n];else this.matrix[r][s]-=i},r.prototype.updateCost=function(t,e){var i=t.index,r=this.width-1,s=this.colByVarIndex[i];if(-1===s){var a,n=this.matrix[this.rowByVarIndex[i]];if(0===t.priority){var o=this.matrix[0];for(a=0;a<=r;a+=1)o[a]+=e*n[a]}else{var h=this.objectivesByPriority[t.priority].reducedCosts;for(a=0;a<=r;a+=1)h[a]+=e*n[a]}}else this.matrix[0][s]-=e},r.prototype.addConstraint=function(t){var e=t.isUpperBound?1:-1,i=this.height,r=this.matrix[i];void 0===r&&(r=this.matrix[0].slice(),this.matrix[i]=r);for(var s=this.width-1,a=0;a<=s;a+=1)r[a]=0;r[this.rhsColumn]=e*t.rhs;for(var n=t.terms,o=n.length,h=0;h<o;h+=1){var l=n[h],u=l.coefficient,d=l.variable.index,c=this.rowByVarIndex[d];if(-1===c)r[this.colByVarIndex[d]]+=e*u;else{var v=this.matrix[c];v[this.rhsColumn];for(a=0;a<=s;a+=1)r[a]-=e*u*v[a]}}var p=t.index;this.varIndexByRow[i]=p,this.rowByVarIndex[p]=i,this.colByVarIndex[p]=-1,this.height+=1},r.prototype.removeConstraint=function(t){var e=t.index,i=this.height-1,r=this._putInBase(e),s=this.matrix[i];this.matrix[i]=this.matrix[r],this.matrix[r]=s,this.varIndexByRow[r]=this.varIndexByRow[i],this.varIndexByRow[i]=-1,this.rowByVarIndex[e]=-1,this.availableIndexes[this.availableIndexes.length]=e,t.slack.index=-1,this.height-=1},r.prototype.addVariable=function(t){var e=this.height-1,i=this.width,r=!0===this.model.isMinimization?-t.cost:t.cost,s=t.priority,a=this.optionalObjectives.length;if(0<a)for(var n=0;n<a;n+=1)this.optionalObjectives[n].reducedCosts[i]=0;0===s?this.matrix[0][i]=r:(this.setOptionalObjective(s,i,r),this.matrix[0][i]=0);for(var o=1;o<=e;o+=1)this.matrix[o][i]=0;var h=t.index;this.varIndexByCol[i]=h,this.rowByVarIndex[h]=-1,this.colByVarIndex[h]=i,this.width+=1},r.prototype.removeVariable=function(t){var e=t.index,i=this._takeOutOfBase(e),r=this.width-1;if(i!==r){for(var s=this.height-1,a=0;a<=s;a+=1){var n=this.matrix[a];n[i]=n[r]}var o=this.optionalObjectives.length;if(0<o)for(var h=0;h<o;h+=1){var l=this.optionalObjectives[h].reducedCosts;l[i]=l[r]}var u=this.varIndexByCol[r];this.varIndexByCol[i]=u,this.colByVarIndex[u]=i}this.varIndexByCol[r]=-1,this.colByVarIndex[e]=-1,this.availableIndexes[this.availableIndexes.length]=e,t.index=-1,this.width-=1}},{"./Tableau.js":9}],15:[function(t,e,i){t("./simplex.js"),t("./cuttingStrategies.js"),t("./dynamicModification.js"),t("./log.js"),t("./backup.js"),t("./branchingStrategies.js"),t("./integerProperties.js"),e.exports=t("./Tableau.js")},{"./Tableau.js":9,"./backup.js":10,"./branchingStrategies.js":12,"./cuttingStrategies.js":13,"./dynamicModification.js":14,"./integerProperties.js":16,"./log.js":17,"./simplex.js":18}],16:[function(t,e,i){var r=t("./Tableau.js");r.prototype.countIntegerValues=function(){for(var t=0,e=1;e<this.height;e+=1)if(this.variablesPerIndex[this.varIndexByRow[e]].isInteger){var i=this.matrix[e][this.rhsColumn];(i-=Math.floor(i))<this.precision&&-i<this.precision&&(t+=1)}return t},r.prototype.isIntegral=function(){for(var t=this.model.integerVariables,e=t.length,i=0;i<e;i++){var r=this.rowByVarIndex[t[i].index];if(-1!==r){var s=this.matrix[r][this.rhsColumn];if(Math.abs(s-Math.round(s))>this.precision)return!1}}return!0},r.prototype.computeFractionalVolume=function(t){for(var e=-1,i=1;i<this.height;i+=1)if(this.variablesPerIndex[this.varIndexByRow[i]].isInteger){var r=this.matrix[i][this.rhsColumn];if(r=Math.abs(r),Math.min(r-Math.floor(r),Math.floor(r+1))<this.precision){if(!t)return 0}else-1===e?e=r:e*=r}return-1===e?0:e}},{"./Tableau.js":9}],17:[function(t,e,i){t("./Tableau.js").prototype.log=function(t,e){console.log("****",t,"****"),console.log("Nb Variables",this.width-1),console.log("Nb Constraints",this.height-1),console.log("Basic Indexes",this.varIndexByRow),console.log("Non Basic Indexes",this.varIndexByCol),console.log("Rows",this.rowByVarIndex),console.log("Cols",this.colByVarIndex);var i,r,s,a,n,o,h,l,u,d,c,v="",p=[" "];for(r=1;r<this.width;r+=1)n=this.varIndexByCol[r],h=(o=void 0===(a=this.variablesPerIndex[n])?"c"+n:a.id).length,Math.abs(h-5),l=" ",u="\t",5<h?l+=" ":u+="\t",p[r]=l,v+=u+o;console.log(v);var f=this.matrix[this.costRowIndex],x="\t";for(i=1;i<this.width;i+=1)x+="\t",x+=p[i],x+=f[i].toFixed(5);for(x+="\t"+p[0]+f[0].toFixed(5),console.log(x+"\tZ"),s=1;s<this.height;s+=1){for(d=this.matrix[s],c="\t",r=1;r<this.width;r+=1)c+="\t"+p[r]+d[r].toFixed(5);c+="\t"+p[0]+d[0].toFixed(5),n=this.varIndexByRow[s],o=void 0===(a=this.variablesPerIndex[n])?"c"+n:a.id,console.log(c+"\t"+o)}console.log("");var b=this.optionalObjectives.length;if(0<b){console.log("    Optional objectives:");for(var m=0;m<b;m+=1){var y=this.optionalObjectives[m].reducedCosts,I="";for(i=1;i<this.width;i+=1)I+=y[i]<0?"":" ",I+=p[i],I+=y[i].toFixed(5);I+=(y[0]<0?"":" ")+p[0]+y[0].toFixed(5),console.log(I+" z"+m)}}return console.log("Feasible?",this.feasible),console.log("evaluation",this.evaluation),this}},{"./Tableau.js":9}],18:[function(t,e,i){var r=t("./Tableau.js");r.prototype.simplex=function(){return this.bounded=!0,this.phase1(),!0===this.feasible&&this.phase2(),this},r.prototype.phase1=function(){for(var t=this.model.checkForCycles,e=[],i=this.matrix,r=this.rhsColumn,s=this.width-1,a=this.height-1,n=0;;){for(var o=0,h=-this.precision,l=1;l<=a;l++){!0===this.unrestrictedVars[this.varIndexByRow[l]];var u=i[l][r];u<h&&(h=u,o=l)}if(0===o)return this.feasible=!0,n;for(var d=0,c=-1/0,v=i[0],p=i[o],f=1;f<=s;f++){var x=p[f];if(!0===this.unrestrictedVars[this.varIndexByCol[f]]||x<-this.precision){var b=-v[f]/x;c<b&&(c=b,d=f)}}if(0===d)return this.feasible=!1,n;if(t){e.push([this.varIndexByRow[o],this.varIndexByCol[d]]);var m=this.checkForCycles(e);if(0<m.length)return this.model.messages.push("Cycle in phase 1"),this.model.messages.push("Start :"+m[0]),this.model.messages.push("Length :"+m[1]),this.feasible=!1,n}this.pivot(o,d),n+=1}},r.prototype.phase2=function(){for(var t,e,i=this.model.checkForCycles,r=[],s=this.matrix,a=this.rhsColumn,n=this.width-1,o=this.height-1,h=this.precision,l=this.optionalObjectives.length,u=null,d=0;;){var c=s[this.costRowIndex];0<l&&(u=[]);for(var v=0,p=h,f=!1,x=1;x<=n;x++)t=c[x],e=!0===this.unrestrictedVars[this.varIndexByCol[x]],0<l&&-h<t&&t<h?u.push(x):e&&t<0?p<-t&&(p=-t,v=x,f=!0):p<t&&(p=t,v=x,f=!1);if(0<l)for(var b=0;0===v&&0<u.length&&b<l;){var m=[],y=this.optionalObjectives[b].reducedCosts;p=h;for(var I=0;I<u.length;I++)t=y[x=u[I]],e=!0===this.unrestrictedVars[this.varIndexByCol[x]],-h<t&&t<h?m.push(x):e&&t<0?p<-t&&(p=-t,v=x,f=!0):p<t&&(p=t,v=x,f=!1);u=m,b+=1}if(0===v)return this.setEvaluation(),this.simplexIters+=1,d;for(var g=0,w=1/0,C=(this.varIndexByRow,1);C<=o;C++){var B=s[C],V=B[a],j=B[v];if(!(-h<j&&j<h)){if(0<j&&V<h&&-h<V){w=0,g=C;break}var O=f?-V/j:V/j;h<O&&O<w&&(w=O,g=C)}}if(w===1/0)return this.evaluation=-1/0,this.bounded=!1,this.unboundedVarIndex=this.varIndexByCol[v],d;if(i){r.push([this.varIndexByRow[g],this.varIndexByCol[v]]);var R=this.checkForCycles(r);if(0<R.length)return this.model.messages.push("Cycle in phase 2"),this.model.messages.push("Start :"+R[0]),this.model.messages.push("Length :"+R[1]),this.feasible=!1,d}this.pivot(g,v,!0),d+=1}};var y=[];r.prototype.pivot=function(t,e){var i=this.matrix,r=i[t][e],s=this.height-1,a=this.width-1,n=this.varIndexByRow[t],o=this.varIndexByCol[e];this.varIndexByRow[t]=o,this.varIndexByCol[e]=n,this.rowByVarIndex[o]=t,this.rowByVarIndex[n]=-1,this.colByVarIndex[o]=-1,this.colByVarIndex[n]=e;for(var h,l,u,d=i[t],c=0,v=0;v<=a;v++)-1e-16<=d[v]&&d[v]<=1e-16?d[v]=0:(d[v]/=r,y[c]=v,c+=1);d[e]=1/r;this.precision;for(var p=0;p<=s;p++)if(p!==t&&!(-1e-16<=i[p][e]&&i[p][e]<=1e-16)){var f=i[p];if(-1e-16<=(h=f[e])&&h<=1e-16)0!==h&&(f[e]=0);else{for(l=0;l<c;l++)-1e-16<=(u=d[v=y[l]])&&u<=1e-16?0!==u&&(d[v]=0):f[v]=f[v]-h*u;f[e]=-h/r}}var x=this.optionalObjectives.length;if(0<x)for(var b=0;b<x;b+=1){var m=this.optionalObjectives[b].reducedCosts;if(0!==(h=m[e])){for(l=0;l<c;l++)0!==(u=d[v=y[l]])&&(m[v]=m[v]-h*u);m[e]=-h/r}}},r.prototype.checkForCycles=function(t){for(var e=0;e<t.length-1;e++)for(var i=e+1;i<t.length;i++){var r=t[e],s=t[i];if(r[0]===s[0]&&r[1]===s[1]){if(i-e>t.length-i)break;for(var a=!0,n=1;n<i-e;n++){var o=t[e+n],h=t[i+n];if(o[0]!==h[0]||o[1]!==h[1]){a=!1;break}}if(a)return[e,i-e]}}return[]}},{"./Tableau.js":9}],19:[function(t,e,i){i.CleanObjectiveAttributes=function(t){var e,i,r;if("string"==typeof t.optimize){if(t.constraints[t.optimize]){for(i in e=Math.random(),t.variables)t.variables[i][t.optimize]&&(t.variables[i][e]=t.variables[i][t.optimize]);return t.constraints[e]=t.constraints[t.optimize],delete t.constraints[t.optimize],t}return t}for(r in t.optimize)if(t.constraints[r])if("equal"===t.constraints[r])delete t.optimize[r];else{for(i in e=Math.random(),t.variables)t.variables[i][r]&&(t.variables[i][e]=t.variables[i][r]);t.constraints[e]=t.constraints[r],delete t.constraints[r]}return t}},{}],20:[function(t,e,i){function s(t,e,i,r){this.id=t,this.cost=e,this.index=i,this.value=0,this.priority=r}function r(t,e,i,r){s.call(this,t,e,i,r)}function a(t,e){s.call(this,t,0,e,0)}function n(t,e){this.variable=t,this.coefficient=e}function o(t,e,i){return 0===i||"required"===i?null:(e=e||1,i=i||1,!1===t.isMinimization&&(e=-e),t.addVariable(e,"r"+t.relaxationIndex++,!1,!1,i))}function h(t,e,i,r){this.slack=new a("s"+i,i),this.index=i,this.model=r,this.rhs=t,this.isUpperBound=e,this.terms=[],this.termsByVarIndex={},this.relaxation=null}function l(t,e){this.upperBound=t,this.lowerBound=e,this.model=t.model,this.rhs=t.rhs,this.relaxation=null}a.prototype.isSlack=r.prototype.isInteger=!0,h.prototype.addTerm=function(t,e){var i=e.index,r=this.termsByVarIndex[i];if(void 0===r)r=new n(e,t),this.termsByVarIndex[i]=r,this.terms.push(r),!0===this.isUpperBound&&(t=-t),this.model.updateConstraintCoefficient(this,e,t);else{var s=r.coefficient+t;this.setVariableCoefficient(s,e)}return this},h.prototype.removeTerm=function(t){return this},h.prototype.setRightHandSide=function(t){if(t!==this.rhs){var e=t-this.rhs;!0===this.isUpperBound&&(e=-e),this.rhs=t,this.model.updateRightHandSide(this,e)}return this},h.prototype.setVariableCoefficient=function(t,e){var i=e.index;if(-1!==i){var r=this.termsByVarIndex[i];if(void 0===r)this.addTerm(t,e);else if(t!==r.coefficient){var s=t-r.coefficient;!0===this.isUpperBound&&(s=-s),r.coefficient=t,this.model.updateConstraintCoefficient(this,e,s)}return this}console.warn("[Constraint.setVariableCoefficient] Trying to change coefficient of inexistant variable.")},h.prototype.relax=function(t,e){this.relaxation=o(this.model,t,e),this._relax(this.relaxation)},h.prototype._relax=function(t){null!==t&&(this.isUpperBound?this.setVariableCoefficient(-1,t):this.setVariableCoefficient(1,t))},l.prototype.isEquality=!0,l.prototype.addTerm=function(t,e){return this.upperBound.addTerm(t,e),this.lowerBound.addTerm(t,e),this},l.prototype.removeTerm=function(t){return this.upperBound.removeTerm(t),this.lowerBound.removeTerm(t),this},l.prototype.setRightHandSide=function(t){this.upperBound.setRightHandSide(t),this.lowerBound.setRightHandSide(t),this.rhs=t},l.prototype.relax=function(t,e){this.relaxation=o(this.model,t,e),this.upperBound.relaxation=this.relaxation,this.upperBound._relax(this.relaxation),this.lowerBound.relaxation=this.relaxation,this.lowerBound._relax(this.relaxation)},e.exports={Constraint:h,Variable:s,IntegerVariable:r,SlackVariable:a,Equality:l,Term:n}},{}],21:[function(h,t,e){function i(){"use strict";this.Model=l,this.branchAndCut=s,this.Constraint=n,this.Variable=o,this.Numeral=d,this.Term=c,this.Tableau=r,this.lastSolvedModel=null,this.External=v,this.Solve=function(t,e,i,r){if(r)for(var s in u)t=u[s](t);if(!t)throw new Error("Solver requires a model to operate on");if("object"==typeof t.optimize&&Object.keys(1<t.optimize))return h("./Polyopt")(this,t);if(t.external){var a=Object.keys(v);if(a=JSON.stringify(a),!t.external.solver)throw new Error("The model you provided has an 'external' object that doesn't have a solver attribute. Use one of the following:"+a);if(!v[t.external.solver])throw new Error("No support (yet) for "+t.external.solver+". Please use one of these instead:"+a);return v[t.external.solver].solve(t)}t instanceof l==!1&&(t=new l(e).loadJson(t));var n=t.solve();if(this.lastSolvedModel=t,n.solutionSet=n.generateSolutionSet(),i)return n;var o={};return o.feasible=n.feasible,o.result=n.evaluation,o.bounded=n.bounded,n._tableau.__isIntegral&&(o.isIntegral=!0),Object.keys(n.solutionSet).forEach(function(t){0!==n.solutionSet[t]&&(o[t]=n.solutionSet[t])}),o},this.ReformatLP=h("./External/lpsolve/Reformat.js"),this.MultiObjective=function(t){return h("./Polyopt")(this,t)}}var r=h("./Tableau/index.js"),l=h("./Model"),s=h("./Tableau/branchAndCut"),a=h("./expressions.js"),u=h("./Validation"),n=a.Constraint,o=a.Variable,d=a.Numeral,c=a.Term,v=h("./External/main.js");"function"==typeof define?define([],function(){return new i}):"object"==typeof window?window.solver=new i:"object"==typeof self&&(self.solver=new i),t.exports=new i},{"./External/lpsolve/Reformat.js":2,"./External/main.js":4,"./Model":5,"./Polyopt":6,"./Tableau/branchAndCut":11,"./Tableau/index.js":15,"./Validation":19,"./expressions.js":20}]},{},[21]);
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const AV='Alpha Vantage MCP Server';
+const DEF=['SPY','QQQ','VNQ','TLT','GLD','AAPL','MSFT','NVDA','JPM','XOM'];
+const st={tickers:DEF.slice(),risk:50,wmax:30,cash:0,years:10,scen:'kde',amount:10000,monthly:0,horizon:10};
+const prices={},failed=new Map();
+let db=null,mcp=null,offline=null,last=null,runs=[],saveT=0,calcT=0,busy=false;
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const curMon=()=>ym(new Date()),prevMon=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ym(d)};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlabel=d=>MON[+d.slice(5,7)-1]+' '+d.slice(0,4);
+const pct=(x,d=1)=>(x<0?'−':'')+Math.abs(x*100).toFixed(d)+'%';
+const money=x=>'$'+Math.round(x).toLocaleString('en-US');
+const lamOf=v=>0.05*Math.pow(400,v/100);
+const setStatus=t=>{$('#status').textContent=t};
+/* prices that Claude Code saved into this file, for when it is opened outside Claude */
+function embedded(){const el=document.getElementById('pl-data');if(!el)return null;
+  try{const d=JSON.parse(el.textContent),ok=v=>v&&Array.isArray(v.dates)&&Array.isArray(v.adj)&&v.dates.length===v.adj.length&&v.dates.length>=24&&v.dates.every(x=>/^\d{4}-\d{2}$/.test(x))&&v.adj.every(x=>isFinite(x)&&x>0);
+    const tickers=(Array.isArray(d.tickers)?d.tickers:[]).filter(s=>typeof s==='string'&&/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(s)&&ok(d.prices&&d.prices[s])).slice(0,20);if(!tickers.length)return null;
+    const at=/^\d{4}-\d{2}-\d{2}$/.test(d.savedAt||'')?d.savedAt:'',when=at?new Date(+at.slice(0,4),+at.slice(5,7)-1,+at.slice(8,10),12).getTime():Date.now();
+    const pr={};for(const s of tickers){const v=d.prices[s];pr[s]={symbol:s,dates:v.dates.slice(),adj:v.adj.map(Number),through:v.dates.at(-1),fetchedAt:when,src:'Alpha Vantage via Claude Code'}}
+    const t=d.tbill;const tbill=t&&Array.isArray(t.dates)&&Array.isArray(t.vals)&&t.dates.length===t.vals.length&&t.dates.length?{dates:t.dates.slice(),vals:t.vals.map(Number),through:t.dates.at(-1),src:'Alpha Vantage, 3-month Treasury yield'}:null;
+    return{tickers,prices:pr,tbill,savedAt:at}}catch(e){return null}}
+function offlineText(){const th=offline.tickers.filter(s=>prices[s]).map(s=>prices[s].through).sort()[0],on=offline.savedAt?' on '+MON[+offline.savedAt.slice(5,7)-1]+' '+(+offline.savedAt.slice(8,10))+', '+offline.savedAt.slice(0,4):'';
+  return `Prices through ${th?mlabel(th):'?'}, saved in this file by Claude Code${on}. For other tickers or newer months, ask Claude Code to refresh Portfolio Lab.`}
+function freshText(){if(offline)return offlineText();const th=st.tickers.filter(s=>prices[s]).map(s=>prices[s].through).sort()[0];if(!th)return'';const d=new Date();d.setMonth(d.getMonth()+1,0);return `Prices through ${mlabel(th)}. The next month adds itself automatically after ${MON[d.getMonth()]} ${d.getDate()}.`}
+
+/* Mean-CVaR, same model as NVIDIA's cvar_optimizer.py */
+function cvarHist(losses,a){const s=losses.slice().sort((x,y)=>y-x),k=(1-a)*s.length,f=Math.floor(k+1e-9);let sum=0;for(let i=0;i<f;i++)sum+=s[i];if(k-f>1e-9)sum+=(k-f)*s[f];return sum/k}
+const colMeans=R=>{const m=new Array(R[0].length).fill(0);for(const r of R)r.forEach((x,j)=>m[j]+=x);return m.map(x=>x/R.length)};
+function riskScale(R,a){const mu=colMeans(R);let b=0;mu.forEach((m,j)=>{const c=cvarHist(R.map(r=>-r[j]),a);if(c>1e-12)b=Math.max(b,m/c)});return b>0?b:1}
+function solve(R,o){
+  const S=R.length,N=R[0].length,a=.95,lam=o.lam*o.scale,mu=colMeans(R),q=lam/((1-a)*S),cons={budget:{equal:1}},vars={},rc=o.rc||null,muC=rc?rc.reduce((x,y)=>x+y,0)/S:0;
+  for(let j=0;j<N;j++){const v={obj:-mu[j],budget:1,['cap'+j]:1};for(let s=0;s<S;s++)v['sc'+s]=R[s][j];vars['w'+j]=v;cons['cap'+j]={max:o.wmax}}
+  vars.cash={obj:-muC,budget:1,capc:1};if(rc)for(let s=0;s<S;s++)vars.cash['sc'+s]=rc[s];cons.capc={max:o.cmax};
+  const tp={obj:lam},tn={obj:-lam};
+  for(let s=0;s<S;s++){cons['sc'+s]={min:0};tp['sc'+s]=1;tn['sc'+s]=-1;vars['u'+s]={obj:q,['sc'+s]:1}}
+  vars.tp=tp;vars.tn=tn;
+  const r=window.solver.Solve({optimize:'obj',opType:'min',constraints:cons,variables:vars});
+  if(!r.feasible)return{ok:false};
+  const w=Array.from({length:N},(_,j)=>Math.max(0,r['w'+j]||0)),c=Math.max(0,r.cash||0),port=R.map((x,s)=>x.reduce((acc,v,j)=>acc+v*w[j],0)+(rc?c*rc[s]:0));
+  return{ok:true,w,cash:c,ret:port.reduce((x,y)=>x+y,0)/S,cvar:cvarHist(port.map(x=>-x),a)};
+}
+function stats(p){const n=p.length,m=p.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(p.reduce((a,x)=>a+(x-m)**2,0)/(n-1));return{ret:Math.pow(1+m,12)-1,cvar:cvarHist(p.map(x=>-x),.95),vol:sd*Math.sqrt(12),worst:Math.min(...p)}}
+const portR=(R,w)=>R.map(r=>r.reduce((a,x,j)=>a+x*w[j],0));
+const portRC=(R,rc,w,c)=>R.map((r,s)=>r.reduce((a,x,j)=>a+x*w[j],0)+(rc?c*rc[s]:0));
+
+/* prices */
+function parseAV(p){
+  if(p&&typeof p==='object'){
+    if(p.error&&typeof p.error==='object'){const rl=/rate|limit|entitled|premium/i.test((p.error.type||'')+' '+(p.error.message||''));throw{code:'av',rateLimited:rl,message:rl?'Alpha Vantage free-plan limit reached for now. Try Refresh prices in a minute (free plans allow about 25 requests a day).':String(p.error.message||'Alpha Vantage error')}}
+    const m=p.Information||p.Note||p['Error Message'];if(m)throw{code:'av',rateLimited:/rate limit|requests per|spreading out/i.test(m),message:String(m)};
+    const ts=p['Monthly Adjusted Time Series'];if(ts)return finish(Object.entries(ts).map(([d,v])=>[d.slice(0,7),+v['5. adjusted close']]));
+    p=JSON.stringify(p)}
+  const lines=String(p||'').trim().split(/\r?\n/),h=lines[0].split(',').map(x=>x.trim().toLowerCase()),ai=h.indexOf('adjusted close'),di=h.indexOf('timestamp');
+  if(ai<0||di<0)throw{code:'av',message:String(p||'Empty reply').slice(0,160)};
+  return finish(lines.slice(1).map(l=>{const c=l.split(',');return[(c[di]||'').slice(0,7),+c[ai]]}));
+}
+function finish(rows){
+  rows=rows.filter(r=>/^\d{4}-\d{2}$/.test(r[0])&&isFinite(r[1])&&r[1]>0&&r[0]<curMon()).sort((a,b)=>a[0]<b[0]?-1:1).slice(-241);
+  if(rows.length<24)throw{code:'av',message:'Less than 2 years of monthly prices'};
+  return{dates:rows.map(r=>r[0]),adj:rows.map(r=>+r[1].toFixed(4))};
+}
+function mcpMsg(e){
+  const c=e&&e.code;
+  const tag=c&&c!=='av'&&c!=='no_mcp'?` (${c})`:'';
+  return(({needs_reauth:'Reconnect Alpha Vantage in claude.ai Settings → Connectors.',server_not_connected:'Add the Alpha Vantage connector in claude.ai Settings → Connectors.',selection_required:'Pick which Alpha Vantage connection to use when Claude asks.',not_in_manifest:'Alpha Vantage is not allowed for this app yet. Allow it when asked.',blocked_by_policy:'The Alpha Vantage price tool is unavailable here.',approval_required:'Needs your approval: press Refresh prices to approve.',server_unavailable:'Alpha Vantage did not answer. Try again in a minute.',no_mcp:offline?'This copy cannot fetch prices. For other tickers or newer months, ask Claude Code to refresh Portfolio Lab.':'Connectors are not available in this view. Open the app on claude.ai, or paste prices below.'})[c]||(e&&e.message)||'Could not load prices.')+tag;
+}
+const STOP=['needs_reauth','server_not_connected','selection_required','not_in_manifest','blocked_by_policy','not_granted','capability_disabled','capability_removed','held_export','no_mcp','approval_required'];
+async function fetchSym(sym,force){
+  try{return await fetchOnce(sym,force)}catch(e){if(!(e&&e.rateLimited))throw e;await sleep(3000);return fetchOnce(sym,true)}
+}
+async function fetchOnce(sym,force){
+  if(!mcp)throw{code:'no_mcp'};
+  const call=()=>mcp.callTool(AV,'TIME_SERIES_MONTHLY_ADJUSTED',{symbol:sym,datatype:'csv'},{cache:force?{refresh:true,staleTime:864e5,gcTime:6048e5}:{staleTime:864e5,gcTime:6048e5}});
+  let res;try{res=await call()}catch(e){if(!(e&&e.retryable))throw e;await sleep(Math.min(e.retryAfterMs||1500,8000));res=await call()}
+  const texts=(res.content||[]).filter(b=>b&&b.type==='text'&&typeof b.text==='string').map(b=>b.text);
+  const findCsv=(v,d=0)=>{if(typeof v==='string')return/timestamp\s*,/i.test(v)?v:null;if(v&&typeof v==='object'&&d<4)for(const x of Object.values(v)){const f=findCsv(x,d+1);if(f)return f}return null};
+  let p=findCsv(texts)??findCsv(res.payload)??res.payload??texts.join('\n');
+  if(typeof p==='string'&&/^\s*[{[]/.test(p))try{p=JSON.parse(p)}catch(e){}
+  let d;try{d=parseAV(p)}catch(e){e.detail='payload '+typeof res.payload+(res.structuredContent?' +structured':'')+' · '+texts.length+' text blocks · '+(texts[0]||JSON.stringify(res.payload)||'').slice(0,200);throw e}
+  const rec={symbol:sym,dates:d.dates,adj:d.adj,through:d.dates.at(-1),fetchedAt:Date.now(),src:'Alpha Vantage'};
+  prices[sym]=rec;failed.delete(sym);
+  if(db)try{await db.doc('prices/'+sym).set(rec)}catch(e){}
+  return rec;
+}
+async function ensure(syms,force){
+  const done=prevMon(),old=s=>prices[s]&&prices[s].through<done;
+  const list=force==='auto'?syms.filter(s=>old(s)&&Date.now()-(prices[s].fetchedAt||0)>12*36e5):force?syms.filter(s=>!prices[s]||failed.has(s)||old(s)):syms.filter(s=>!prices[s]);
+  if(force&&!list.length){if(force!=='auto')setStatus(freshText());return true}
+  if(force==='auto')setStatus(`A new month is in: updating ${list.length} ticker${list.length>1?'s':''} to ${mlabel(done)}…`);
+  for(let i=0;i<list.length;i++){
+    setStatus(`Loading ${list[i]} prices (${i+1} of ${list.length}) from Alpha Vantage…`);renderChips();
+    try{await fetchSym(list[i],force)}catch(e){failed.set(list[i],mcpMsg(e));
+      if(db)db.doc('diag/prices').set({at:Date.now(),symbol:list[i],code:String(e&&e.code||''),message:String(e&&e.message||'').slice(0,400),detail:String(e&&e.detail||'').slice(0,400),retryable:!!(e&&e.retryable),mcp:!!mcp}).catch(()=>{});
+      if(e&&e.rateLimited){setStatus(mcpMsg(e));renderChips();renderPT();return false}if(STOP.includes(e&&e.code)||/rate limit|requests per/i.test(e&&e.message||'')){setStatus(mcpMsg(e));renderChips();renderPT();return false}}
+    renderChips();renderPT();if(i<list.length-1)await sleep(1300);
+  }
+  const bad=syms.filter(s=>failed.has(s));
+  setStatus(bad.length?`Couldn't load ${bad.join(', ')}: ${failed.get(bad[0])}`:(list.length?'Prices up to date.':''));
+  return true;
+}
+/* replies from Alpha Vantage: find the CSV text, or turn an error reply into a clear message */
+function avError(p){
+  if(p&&typeof p==='object'){
+    if(p.error&&typeof p.error==='object'){const rl=/rate|limit|entitled|premium/i.test((p.error.type||'')+' '+(p.error.message||''));throw{code:'av',rateLimited:rl,message:rl?'Alpha Vantage free-plan limit reached for now. Try again in a minute (free plans allow about 25 requests a day).':String(p.error.message||'Alpha Vantage error')}}
+    const m=p.Information||p.Note||p['Error Message'];if(m)throw{code:'av',rateLimited:/rate limit|requests per|spreading out/i.test(m),message:String(m)}}
+}
+function textFrom(res,re){
+  const texts=(res.content||[]).filter(b=>b&&b.type==='text'&&typeof b.text==='string').map(b=>b.text);
+  const find=(v,d=0)=>{if(typeof v==='string')return re.test(v)?v:null;if(v&&typeof v==='object'&&d<4)for(const x of Object.values(v)){const f=find(x,d+1);if(f)return f}return null};
+  const hit=find(texts)??find(res.payload);if(hit)return hit;
+  let p=res.payload??texts.join('\n');if(typeof p==='string'&&/^\s*[{[]/.test(p))try{p=JSON.parse(p)}catch(e){}
+  avError(p);return typeof p==='string'?p:JSON.stringify(p);
+}
+function csvRows(txt){return String(txt).trim().split(/\r?\n/).map(l=>{const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'&&l[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=false;else cur+=ch}else if(ch==='"')q=true;else if(ch===','){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim())})}
+/* cash earns the 3-month US Treasury bill rate of each month */
+let tb=null,tbMap=null,tbErr='';
+function setTb(rec){tb=rec;tbMap=new Map(rec.dates.map((d,i)=>[d,rec.vals[i]]))}
+function tbRet(d){if(!tbMap)return 0;let v=tbMap.get(d);if(v==null){for(let i=tb.dates.length-1;i>=0;i--)if(tb.dates[i]<=d){v=tb.vals[i];break}}return v==null?0:v/1200}
+async function fetchTbill(force){
+  if(!mcp)throw{code:'no_mcp'};
+  const res=await mcp.callTool(AV,'TREASURY_YIELD',{interval:'monthly',maturity:'3month',datatype:'csv'},{cache:force?{refresh:true,staleTime:864e5,gcTime:6048e5}:{staleTime:864e5,gcTime:6048e5}});
+  const rows=csvRows(textFrom(res,/timestamp\s*,\s*value/i)),h=rows[0].map(x=>x.toLowerCase()),di=h.indexOf('timestamp'),vi=h.indexOf('value');
+  if(di<0||vi<0)throw{code:'av',message:'Unexpected Treasury reply'};
+  const r=rows.slice(1).map(c=>[(c[di]||'').slice(0,7),parseFloat(c[vi])]).filter(x=>/^\d{4}-\d{2}$/.test(x[0])&&isFinite(x[1])&&x[0]<curMon()).sort((a,b)=>a[0]<b[0]?-1:1).slice(-300);
+  if(r.length<24)throw{code:'av',message:'Not enough Treasury bill history'};
+  const rec={dates:r.map(x=>x[0]),vals:r.map(x=>x[1]),through:r.at(-1)[0],fetchedAt:Date.now(),src:'Alpha Vantage, 3-month Treasury yield'};
+  setTb(rec);tbErr='';if(db)try{await db.doc('rates/tbill3m').set(rec)}catch(e){}
+}
+async function ensureTbill(mode){
+  if(!mcp||(tb&&tb.through>=prevMon()))return false;
+  if(mode==='auto'&&tb&&Date.now()-(tb.fetchedAt||0)<12*36e5)return false;
+  try{await sleep(1100);await fetchTbill(true);return true}catch(e){tbErr=mcpMsg(e);return false}
+}
+/* find a ticker by company name */
+async function findTicker(){
+  const q=$('#tin').value.trim().slice(0,60),box=$('#srch');
+  if(q.length<2){setStatus('Type a company or fund name first, for example Tesla or Vanguard.');return}
+  if(!mcp){setStatus(mcpMsg({code:'no_mcp'}));return}
+  box.innerHTML='<p class="note">Searching Alpha Vantage…</p>';
+  try{
+    const res=await mcp.callTool(AV,'SYMBOL_SEARCH',{keywords:q,datatype:'csv'},{cache:{staleTime:864e5,gcTime:6048e5}});
+    const rows=csvRows(textFrom(res,/symbol\s*,\s*name/i)),h=rows[0].map(x=>x.toLowerCase()),ix=k=>h.indexOf(k);
+    const m=rows.slice(1).filter(c=>c[ix('symbol')]).slice(0,8).map(c=>({sym:c[ix('symbol')].toUpperCase(),name:c[ix('name')]||'',type:c[ix('type')]||'',region:c[ix('region')]||'',cur:c[ix('currency')]||''}));
+    if(!m.length){box.innerHTML='<p class="note">No matches. Try a shorter name.</p>';return}
+    box.innerHTML='<p class="note" style="margin:6px 0">Tap one to add it.</p>'+m.map(x=>`<button type="button" class="hit" data-add="${esc(x.sym)}"><b>${esc(x.sym)}</b> <span>${esc(x.name)}</span><small>${esc([x.type,x.region,x.cur&&x.cur!=='USD'?'prices in '+x.cur:''].filter(Boolean).join(' · '))}</small></button>`).join('');
+  }catch(e){box.innerHTML='';setStatus(mcpMsg(e))}
+}
+function aligned(syms){
+  const ok=syms.filter(s=>prices[s]);if(ok.length<2)return null;
+  let common=prices[ok[0]].dates;for(const s of ok.slice(1)){const set=new Set(prices[s].dates);common=common.filter(d=>set.has(d))}
+  if(common.length<25)return null;
+  const maps=ok.map(s=>{const p=prices[s],m=new Map();p.dates.forEach((d,i)=>m.set(d,p.adj[i]));return m}),R=[];
+  for(let t=1;t<common.length;t++)R.push(maps.map(m=>m.get(common[t])/m.get(common[t-1])-1));
+  const dates=common.slice(1);
+  return{syms:ok,dates,R,rc:dates.map(tbRet)};
+}
+
+/* optimize */
+/* NVIDIA-style scenario generation: Gaussian-kernel KDE on log returns (their default bandwidth 0.01) */
+const NSC=1000,BW=0.01,LAMS=[.02,.05,.1,.2,.4,.75,1.5,3,6,15];
+function genScen(R,rc,n,seed){const rnd=mulberry(seed),S=R.length,L=R.map(r=>r.map(x=>Math.log1p(x))),out=[],oc=[],gz=()=>{let u=0;while(u===0)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd())};
+  for(let i=0;i<n;i++){const k=Math.floor(rnd()*S);out.push(L[k].map(l=>Math.expm1(l+BW*gz())));oc.push(rc[k])}return{R:out,rc:oc}}
+const scenFor=(Rw,rcw,n,seed)=>st.scen==='hist'?{R:Rw,rc:rcw}:genScen(Rw,rcw,n,seed);
+const tick=()=>new Promise(r=>setTimeout(r,0));
+let runId=0;
+async function backtest(A,lam,wmax,cmax,my){
+  const L=60,T=A.R.length,N=A.syms.length,si=A.syms.indexOf('SPY');if(T-L<24)return null;
+  let w=null,c=0;const g={opt:[1e4],eq:[1e4],spy:si>=0?[1e4]:null},rr={opt:[],eq:[],spy:[]};
+  for(let t=L;t<T;t++){
+    if((t-L)%12===0){await tick();if(my!==runId)return null;const Sc=scenFor(A.R.slice(t-L,t),A.rc.slice(t-L,t),300,t),r=solve(Sc.R,{lam,wmax,cmax,rc:Sc.rc,scale:riskScale(Sc.R,.95)});if(r.ok){w=r.w;c=r.cash}else if(!w)w=A.syms.map(()=>1/N)}
+    const ro=A.R[t].reduce((a,x,j)=>a+x*w[j],0)+c*A.rc[t],re=A.R[t].reduce((a,x)=>a+x,0)/N;
+    rr.opt.push(ro);rr.eq.push(re);g.opt.push(g.opt.at(-1)*(1+ro));g.eq.push(g.eq.at(-1)*(1+re));
+    if(g.spy){rr.spy.push(A.R[t][si]);g.spy.push(g.spy.at(-1)*(1+A.R[t][si]))}
+  }
+  const sum=k=>{const v=g[k];if(!v)return null;let pk=v[0],dd=0;for(const x of v){pk=Math.max(pk,x);dd=Math.min(dd,x/pk-1)}return{end:v.at(-1),cagr:Math.pow(v.at(-1)/v[0],12/(v.length-1))-1,worst:Math.min(...rr[k]),dd}};
+  return{dates:[A.dates[L-1],...A.dates.slice(L)],g,sum:{opt:sum('opt'),eq:sum('eq'),spy:sum('spy')}};
+}
+async function compute(){
+  const my=++runId,A=aligned(st.tickers);
+  if(!A){last=null;render();return}
+  const N=A.syms.length,S=Math.min(st.years*12,A.R.length),Rs=A.R.slice(-S),rcs=A.rc.slice(-S),cmax=st.cash/100,kde=st.scen!=='hist';
+  let wmax=st.wmax/100,bumped=false;if(N*wmax+cmax<1-1e-9){wmax=Math.ceil((1-cmax)/N*100)/100;bumped=true}
+  const prev=$('#status').textContent;if(kde)setStatus('Optimizing on 1,000 generated scenarios…');
+  await tick();if(my!==runId)return;
+  const Sc=scenFor(Rs,rcs,NSC,7),lam=lamOf(st.risk),scale=riskScale(Sc.R,.95),res=solve(Sc.R,{lam,wmax,cmax,rc:Sc.rc,scale});
+  if(kde)setStatus(prev.startsWith('Optimizing')?'':prev);
+  if(!res.ok){last=null;render();setStatus('No mix fits these limits. Allow more per holding or more cash.');return}
+  const si=A.syms.indexOf('SPY'),meas=r=>{const x=stats(portRC(Rs,rcs,r.w,r.cash));return{ret:x.ret,cvar:x.cvar}},port=portRC(Rs,rcs,res.w,res.cash);
+  last={syms:A.syms,w:res.w,cash:res.cash,lam,wmax,cmax,bumped,months:S,from:A.dates[A.dates.length-S],to:A.dates.at(-1),port,tbOn:!!tbMap,cashYield:rcs.reduce((x,y)=>x+y,0)/S*12,spyR:si>=0?Rs.map(r=>r[si]):null,
+    s:stats(port),eq:stats(portR(Rs,A.syms.map(()=>1/N))),spy:si>=0?stats(Rs.map(r=>r[si])):null,frontier:[],frontierDone:false,bt:null,btPending:true,scen:kde?'kde':'hist',
+    singles:A.syms.map((sym,j)=>{const x=stats(Rs.map(r=>r[j]));return{sym,ret:x.ret,cvar:x.cvar}})};
+  render();
+  const L=last,fr=[];
+  for(const l of LAMS){await tick();if(my!==runId)return;const r=solve(Sc.R,{lam:l,wmax,cmax,rc:Sc.rc,scale});if(r.ok)fr.push(meas(r))}
+  L.frontier=fr.sort((a,b)=>a.cvar-b.cvar);L.frontierDone=true;drawFront();
+  const bt=await backtest(A,lam,wmax,cmax,my);if(my!==runId)return;
+  L.bt=bt;L.btPending=false;drawBt();renderBtTable();
+}
+const recalc=()=>{clearTimeout(calcT);calcT=setTimeout(compute,120)};
+
+/* render */
+function holdings(){const o=last.syms.map((s,j)=>[s,last.w[j]]).filter(x=>x[1]>.004).sort((a,b)=>b[1]-a[1]);if(last.cash>.004)o.push([last.tbOn?'Cash (T-bills)':'Cash',last.cash]);return o}
+function render(){
+  renderChips();renderPT();
+  if(!last){$('#finding').textContent=Object.keys(prices).length?'Add at least two tickers with prices to see your best mix':'Loading prices to find your best mix…';$('#figs').innerHTML='';$('#bars').innerHTML='<p class="note">Waiting for prices.</p>';$('#bump').textContent='';drawFront();drawBt();$('#btt').innerHTML='';return}
+  const h=holdings(),L=last;
+  $('#finding').textContent=`Best mix for your risk dial: ${h.slice(0,3).map(([s,w])=>s+' '+Math.round(w*100)+'%').join(', ')}${h.length>3?' and '+(h.length-3)+' more':''}`;
+  const sp=k=>L.spy?' · SPY '+pct(k==='cvar'?-L.spy.cvar:L.spy[k]):'';
+  $('#figs').innerHTML=[['Expected yearly return',pct(L.s.ret),'Equal weight '+pct(L.eq.ret)+sp('ret')],['Avg loss, worst 5% of months',pct(-L.s.cvar),'Equal weight '+pct(-L.eq.cvar)+sp('cvar')],['Yearly swings (volatility)',pct(L.s.vol),'Equal weight '+pct(L.eq.vol)+sp('vol')],['Months of history used',String(L.months),mlabel(L.from)+' – '+mlabel(L.to)]]
+    .map(([l,v,c])=>`<div class="fg"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(c)}</small></div>`).join('');
+  $('#bars').innerHTML=h.map(([s,w])=>`<div class="bar${s.startsWith('Cash')?' cash':''}"><span class="s">${esc(s)}</span><span class="t"><i style="width:${(w*100).toFixed(1)}%"></i></span><b>${esc(pct(w))}${st.amount>0?`<small>${esc(money(w*st.amount))}</small>`:''}</b></div>`).join('')+(h.length<L.syms.length?`<p class="note">Left out by the optimizer: ${esc(L.syms.filter((s,j)=>L.w[j]<=.004).join(', '))}</p>`:'');
+  $('#mixnote').textContent=L.scen==='kde'?`Picked using 1,000 scenarios generated from your ${L.months} real months (NVIDIA-style), then measured on the real months.`:`Picked using your ${L.months} real months.`;
+  $('#bump').textContent=L.bumped?`With ${L.syms.length} tickers, each one needs room for at least ${Math.round(L.wmax*100)}%, so the limit was raised to that.`:'';
+  drawFront();drawBt();renderBtTable();renderProj();
+}
+/* what could happen: block bootstrap of the same months */
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function simulate(rets,months,amt,mo,paths=2000){
+  const rnd=mulberry(20261210),n=rets.length,B=Math.min(12,n),cols=Array.from({length:months+1},()=>new Float64Array(paths));
+  for(let p=0;p<paths;p++){let w=amt,k=0,s=0;cols[0][p]=w;for(let t=1;t<=months;t++){if(k===0){s=Math.floor(rnd()*(n-B+1));k=B}w=w*(1+rets[s+B-k])+mo;k--;cols[t][p]=w}}
+  const q=(a,f)=>a[Math.min(a.length-1,Math.floor(f*a.length))],band=[],fin=cols[months];
+  cols.forEach((c,t)=>{c.sort();band.push({t,p10:q(c,.1),p25:q(c,.25),p50:q(c,.5),p75:q(c,.75),p90:q(c,.9),put:amt+mo*t})});
+  const put=amt+mo*months;let below=0;for(const v of fin)if(v<put)below++;
+  return{band,put,p10:q(fin,.1),p50:q(fin,.5),p90:q(fin,.9),below:below/paths};
+}
+let proj=null,projT=0;
+const short=v=>v>=1e6?'$'+(v/1e6).toFixed(v>=1e7?1:2)+'M':money(v);
+function renderProj(){
+  const yrs=st.horizon,mo=st.monthly,amt=st.amount;
+  if(!last||(amt<=0&&mo<=0)){proj=null;$('#pfigs').innerHTML='';$('#projh').textContent='What could happen';$('#projnote').textContent=last?'Enter an amount to invest or a monthly amount above to see a range.':'';drawProj();return}
+  proj=simulate(last.port,yrs*12,amt,mo);const sp=last.spyR?simulate(last.spyR,yrs*12,amt,mo):null;
+  $('#projh').textContent=`What ${money(amt)}${mo>0?' plus '+money(mo)+' a month':''} could become in ${yrs} year${yrs>1?'s':''}`;
+  $('#pfigs').innerHTML=[['mid',short(proj.p50),'Middle outcome','Half the replays end above, half below'],['',short(proj.p10),'Rough case','1 in 10 replays ends lower'],['',short(proj.p90),'Strong case','1 in 10 replays ends higher'],['',pct(proj.below,0),'Chance of ending below what you put in','You put in '+money(proj.put)]]
+    .map(([c,v,l,s])=>`<div class="${c}"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join('');
+  $('#projnote').textContent=`Before taxes, fees and inflation. Your mix was chosen using these same months (${mlabel(last.from)} – ${mlabel(last.to)}), so these ranges lean optimistic; the walk-forward test below is the stricter check.${sp?' SPY alone, same replays: middle outcome '+short(sp.p50)+', rough case '+short(sp.p10)+'.':''}`;
+  drawProj();
+}
+const psvg=$('#proj');
+function drawProj(){
+  const W=psvg.clientWidth,H=psvg.clientHeight;if(!proj||!W||!H){psvg.innerHTML='';return}
+  const nar=W<520,P={l:nar?52:72,r:16,t:14,b:32},b=proj.band,n=b.length-1,y1=Math.max(...b.map(x=>x.p90))*1.04,y0=Math.min(0,...b.map(x=>x.p10));
+  const X=t=>P.l+t/n*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b),cm=v=>nar||v>=1e6?(v>=1e6?'$'+(v/1e6).toFixed(1)+'M':'$'+Math.round(v/1e3)+'k'):money(v);
+  const area=(a,c)=>b.map(x=>X(x.t).toFixed(1)+','+Y(x[a]).toFixed(1)).join(' ')+' '+b.slice().reverse().map(x=>X(x.t).toFixed(1)+','+Y(x[c]).toFixed(1)).join(' ');
+  let s='';
+  for(const v of ticks(y0,y1,nar?4:5))s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(cm(v))}</text>`;
+  const yrs=n/12,step=yrs<=3?1:yrs<=10?(nar?5:2):5;for(let y=0;y<=yrs;y+=step)s+=`<text x="${X(y*12)}" y="${H-P.b+20}" text-anchor="middle" font-size="12" fill="var(--mute)">${y===0?'Now':'Yr '+y}</text>`;
+  s+=`<polygon points="${area('p90','p10')}" fill="var(--or)" opacity=".18"/><polygon points="${area('p75','p25')}" fill="var(--or)" opacity=".38"/>`;
+  s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4" points="${b.map(x=>X(x.t).toFixed(1)+','+Y(x.put).toFixed(1)).join(' ')}"/>`;
+  s+=`<polyline fill="none" stroke="var(--or)" stroke-width="3" points="${b.map(x=>X(x.t).toFixed(1)+','+Y(x.p50).toFixed(1)).join(' ')}"/>`;
+  psvg.innerHTML=s;
+}
+const pro=new ResizeObserver(drawProj);pro.observe(psvg);
+function renderChips(){
+  $('#chips').innerHTML=st.tickers.map(s=>`<span class="chip${failed.has(s)?' bad':prices[s]?'':' wait'}" title="${esc(failed.get(s)||'')}">${esc(s)}<button type="button" data-x="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`).join('');
+}
+function renderPT(){
+  const rows=st.tickers.map(s=>{const p=prices[s];return`<tr><td><b>${esc(s)}</b></td><td>${p?esc(mlabel(p.dates[0])):''}</td><td>${p?esc(mlabel(p.through)):''}</td><td class="n">${p?p.dates.length:''}</td><td>${esc(failed.get(s)||(p?(p.src||'Alpha Vantage')+', saved '+new Date(p.fetchedAt).toLocaleDateString():'Waiting'))}</td></tr>`}).join('');
+  const cashRow=`<tr><td><b>Cash</b></td><td>${tb?esc(mlabel(tb.dates[0])):''}</td><td>${tb?esc(mlabel(tb.through)):''}</td><td class="n">${tb?tb.dates.length:''}</td><td>${esc(tb?'3-month Treasury bill rate, Alpha Vantage':(tbErr||'Treasury bill rates load with your prices'))}</td></tr>`;
+  $('#pt').innerHTML=`<thead><tr><th>Ticker</th><th>From</th><th>Through</th><th class="n">Months</th><th>Source</th></tr></thead><tbody>${rows}${cashRow}</tbody>`;
+}
+function ticks(a,b,n){const raw=(b-a)/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),st2=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw),out=[];for(let v=Math.ceil(a/st2)*st2;v<=b+1e-12;v+=st2)out.push(+v.toFixed(10));return out}
+const fsvg=$('#front'),bsvg=$('#bt');
+function drawFront(){
+  const W=fsvg.clientWidth,H=fsvg.clientHeight;if(!last||!W||!H){fsvg.innerHTML='';return}
+  const nar=W<520,P={l:nar?44:56,r:16,t:14,b:44},L=last,me={ret:L.s.ret,cvar:L.s.cvar},eq={ret:L.eq.ret,cvar:L.eq.cvar},all=[...L.frontier,...L.singles,me,eq];
+  const x1=Math.max(...all.map(p=>p.cvar))*1.1,y0=Math.min(0,...all.map(p=>p.ret))*1.1,y1=Math.max(...all.map(p=>p.ret))*1.12;
+  const X=v=>P.l+v/x1*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b);
+  let s='';
+  for(const v of ticks(y0,y1,nar?4:6))s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(pct(v,0))}</text>`;
+  for(const v of ticks(0,x1,nar?4:6))s+=`<text x="${X(v)}" y="${H-P.b+18}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(pct(v,0))}</text>`;
+  s+=`<text x="${W-P.r}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--mute)">Avg loss, worst 5% of months →</text>`;
+  s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" points="${L.frontier.map(p=>X(p.cvar)+','+Y(p.ret)).join(' ')}"/>`;
+  const placed=[];const free=(x,y,w)=>!placed.some(b=>Math.abs(b.x-x)<(b.w+w)/2+4&&Math.abs(b.y-y)<15);
+  const lab=(x,y,t,a)=>{let lx=x+8,w=t.length*7.2;if(lx+w>W-P.r)lx=x-8-w;const cx=lx+w/2;if(!free(cx,y,w))return'';placed.push({x:cx,y,w});return`<text x="${lx}" y="${y+4}" font-size="12" ${a}>${esc(t)}</text>`};
+  const mx=X(me.cvar),my=Y(me.ret),fp=L.frontier.map(p=>[X(p.cvar),Y(p.ret)]);
+  const cand=[[12,-12],[12,22],[-82,-12],[-82,22]].map(([dx,dy])=>{const cx=mx+dx+35,cy=my+dy-4,d=Math.min(...fp.map(([a,b])=>Math.hypot(a-cx,b-cy)));return{dx,dy,d:(mx+dx<P.l||mx+dx+70>W-P.r||my+dy<P.t+10||my+dy>H-P.b)?-1:d}}).sort((a,b)=>b.d-a.d)[0];
+  placed.push({x:mx+cand.dx+35,y:my+cand.dy-4,w:70});
+  for(const p of L.singles){const x=X(p.cvar),y=Y(p.ret);s+=`<circle cx="${x}" cy="${y}" r="4.5" fill="var(--mute)"/>`;if(!nar)s+=lab(x,y,p.sym,'fill="var(--mute)"')}
+  s+=`<circle cx="${X(eq.cvar)}" cy="${Y(eq.ret)}" r="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`+lab(X(eq.cvar),Y(eq.ret),'Equal split','fill="var(--ink)"');
+  s+=`<circle cx="${mx}" cy="${my}" r="9" fill="var(--or)" stroke="var(--bg)" stroke-width="2"/><text x="${mx+cand.dx}" y="${my+cand.dy}" font-size="13" font-weight="600" fill="var(--ori)">Your mix</text>`;
+  fsvg.innerHTML=s;
+}
+function drawBt(){
+  const W=bsvg.clientWidth,H=bsvg.clientHeight,b=last&&last.bt;
+  $('#bth').textContent=b?`Walk-forward test: $10,000 from ${mlabel(b.dates[0])}`:'Walk-forward test';
+  if(!b||!W||!H){bsvg.innerHTML=b||!last?'':`<text x="16" y="30" font-size="14" fill="var(--mute)">${last.btPending?'Running the walk-forward test…':'Needs at least 7 years of prices shared by all your tickers.'}</text>`;return}
+  const nar=W<520,P={l:nar?48:68,r:16,t:14,b:32},cm=v=>nar?(v>=1e6?'$'+(v/1e6).toFixed(1)+'M':'$'+Math.round(v/1e3)+'k'):money(v),ser=[['opt','var(--or)',3],['eq','var(--ink)',2],['spy','#4fb3e8',2]].filter(x=>b.g[x[0]]);
+  const vals=ser.flatMap(x=>b.g[x[0]]),y0=Math.min(...vals)*.95,y1=Math.max(...vals)*1.04,n=b.dates.length;
+  const X=i=>P.l+i/(n-1)*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b);
+  let s='';
+  for(const v of ticks(y0,y1,nar?4:5))s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(cm(v))}</text>`;
+  const every=nar?48:24;b.dates.forEach((d,i)=>{if(d.slice(5)==='12'&&(+d.slice(0,4)+1)%(every/12)===0)s+=`<text x="${X(i)}" y="${H-P.b+20}" text-anchor="middle" font-size="12" fill="var(--mute)">${+d.slice(0,4)+1}</text>`});
+  for(const[k,c,w]of ser.slice().reverse())s+=`<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" points="${b.g[k].map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
+  bsvg.innerHTML=s;
+}
+function renderBtTable(){
+  const b=last&&last.bt;if(!b){$('#btt').innerHTML='';return}
+  const row=(n,x)=>x?`<tr><td><b>${n}</b></td><td class="n">${esc(money(x.end))}</td><td class="n">${esc(pct(x.cagr))}</td><td class="n">${esc(pct(x.worst))}</td><td class="n">${esc(pct(x.dd))}</td></tr>`:'';
+  $('#btt').innerHTML=`<thead><tr><th>Strategy</th><th class="n">$10,000 became</th><th class="n">Per year</th><th class="n">Worst month</th><th class="n">Deepest drop</th></tr></thead><tbody>${row('Your settings',b.sum.opt)}${row('Equal weight',b.sum.eq)}${row('SPY (S&amp;P 500)',b.sum.spy)}</tbody>`;
+}
+const fro=new ResizeObserver(drawFront);fro.observe(fsvg);const bro=new ResizeObserver(drawBt);bro.observe(bsvg);
+
+/* controls */
+function syncControls(){
+  $('#amt').value=st.amount?st.amount.toLocaleString('en-US'):'';$('#mo').value=st.monthly?st.monthly.toLocaleString('en-US'):'';$('#hz').value=String(st.horizon);
+  $('#risk').value=st.risk;$('#wmax').value=st.wmax;$('#cash').value=st.cash;$('#years').value=String(st.years);$('#scen').value=st.scen==='hist'?'hist':'kde';labels();renderChips();
+}
+function labels(){$('#riskv').textContent='Risk aversion '+lamOf(st.risk).toFixed(2);$('#wmaxv').textContent=st.wmax+'%';$('#cashv').textContent=st.cash+'%';$('#cashnote').textContent=st.cash?(tbMap?'Cash earns the 3-month Treasury bill rate for each past month.':'Cash counts as 0% until the Treasury bill rates load.'):'0% keeps you fully invested in your tickers.'}
+function saveSettings(){clearTimeout(saveT);saveT=setTimeout(()=>{if(db)db.doc('settings/main').set({...st,updatedAt:Date.now()}).catch(()=>{})},800)}
+const changed=()=>{labels();saveSettings();recalc()};
+for(const id of['risk','wmax','cash'])$('#'+id).addEventListener('input',e=>{st[id]=+e.target.value;changed()});
+$('#years').addEventListener('change',e=>{st.years=+e.target.value;changed()});
+$('#scen').addEventListener('change',e=>{st.scen=e.target.value;changed()});
+const num=s=>{const v=parseFloat(String(s).replace(/[$,\s]/g,''));return isFinite(v)&&v>=0?Math.min(v,1e9):0};
+const moneyChanged=()=>{saveSettings();clearTimeout(projT);projT=setTimeout(()=>{if(last)render();else renderProj()},200)};
+for(const[id,k]of[['amt','amount'],['mo','monthly']]){const el=$('#'+id);el.addEventListener('input',()=>{st[k]=num(el.value);moneyChanged()});el.addEventListener('blur',()=>{el.value=st[k]?st[k].toLocaleString('en-US'):''})}
+$('#hz').addEventListener('change',e=>{st.horizon=+e.target.value;saveSettings();renderProj()});
+document.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{st.risk=+b.dataset.r;$('#risk').value=st.risk;changed()}));
+async function addTicker(){
+  const raw=$('#tin').value.trim(),s=raw.toUpperCase();
+  if(!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(s)){if(raw.length>1)return findTicker();setStatus('Type a ticker such as AMZN or VOO, or a company name and press Find by name.');return}
+  if(st.tickers.includes(s)){$('#tin').value='';return}
+  if(st.tickers.length>=20){setStatus('Up to 20 tickers. Remove one first.');return}
+  st.tickers.push(s);$('#tin').value='';$('#srch').innerHTML='';saveSettings();renderChips();await ensure([s]);if(failed.has(s)&&/invalid api call/i.test(failed.get(s)))setStatus(`Alpha Vantage doesn't know ${s} as a ticker. Remove it, type the company name and press Find by name.`);compute();
+}
+$('#tadd').addEventListener('click',addTicker);$('#tfind').addEventListener('click',findTicker);
+$('#srch').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;$('#tin').value=b.dataset.add;addTicker()});$('#tin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTicker()}});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;st.tickers=st.tickers.filter(s=>s!==b.dataset.x);failed.delete(b.dataset.x);if($('#status').textContent.includes(b.dataset.x))setStatus('');saveSettings();compute()});
+$('#refresh').addEventListener('click',async()=>{if(busy)return;busy=true;$('#refresh').disabled=true;$('#refmsg').textContent='Refreshing…';await ensure(st.tickers,true);await ensureTbill();labels();renderPT();$('#refmsg').textContent='';$('#refresh').disabled=false;busy=false;compute()});
+$('#usecsv').addEventListener('click',async()=>{
+  try{const lines=$('#csv').value.trim().split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim())),hd=lines[0].slice(1).map(x=>x.toUpperCase());
+    if(!hd.length)throw 0;const got=[];
+    for(let j=0;j<hd.length;j++){if(!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(hd[j]))continue;const d=finish(lines.slice(1).map(r=>[(r[0]||'').slice(0,7),+r[j+1]]));
+      prices[hd[j]]={symbol:hd[j],dates:d.dates,adj:d.adj,through:d.dates.at(-1),fetchedAt:Date.now(),src:'Pasted'};failed.delete(hd[j]);got.push(hd[j]);
+      if(!st.tickers.includes(hd[j])&&st.tickers.length<20)st.tickers.push(hd[j]);if(db)db.doc('prices/'+hd[j]).set(prices[hd[j]]).catch(()=>{})}
+    $('#csvmsg').textContent=got.length?'Using prices for '+got.join(', '):'No columns read.';saveSettings();compute();
+  }catch(e){$('#csvmsg').textContent=(e&&e.message)||'Could not read that. Check the header row and dates.'}
+});
+
+/* saved runs */
+function runDoc(){const h=holdings(),L=last;return{createdAt:Date.now(),label:h.slice(0,3).map(([s,w])=>s+' '+Math.round(w*100)+'%').join(', '),settings:{tickers:st.tickers.slice(),scen:st.scen,risk:st.risk,lam:+L.lam.toFixed(4),wmax:st.wmax,cash:st.cash,years:st.years},
+  holdings:h.map(([s,w])=>({ticker:s,weight:+w.toFixed(4)})),stats:{expectedYearlyReturn:+L.s.ret.toFixed(4),cvar95Monthly:+L.s.cvar.toFixed(4),volatility:+L.s.vol.toFixed(4)},window:{from:L.from,to:L.to,months:L.months}}}
+$('#save').addEventListener('click',async()=>{
+  if(!last)return;if(!db){$('#savemsg').textContent='Saving needs the app opened on claude.ai.';return}
+  const d=runDoc(),id='r'+d.createdAt;try{await db.doc('runs/'+id).set(d);runs.unshift({id,...d});renderRuns();$('#savemsg').textContent='Saved.'}catch(e){$('#savemsg').textContent='Could not save: '+((e&&e.message)||'try again')}
+});
+function renderRuns(){
+  if(!runs.length){$('#runs').innerHTML='<tbody><tr><td class="note">No saved runs yet. Press Save this run above.</td></tr></tbody>';return}
+  $('#runs').innerHTML=`<thead><tr><th>Saved</th><th>Mix</th><th class="n">Yearly return</th><th class="n">Bad-month loss</th><th></th></tr></thead><tbody>${runs.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleDateString())}</td><td>${esc(r.label)}<div class="note">${esc((r.settings&&r.settings.tickers||[]).join(' '))}</div></td><td class="n">${esc(pct(r.stats?.expectedYearlyReturn||0))}</td><td class="n">${esc(pct(-(r.stats?.cvar95Monthly||0)))}</td><td><div class="row"><button class="btn" type="button" data-load="${esc(r.id)}">Load</button><button class="btn" type="button" data-del="${esc(r.id)}">Delete</button></div></td></tr>`).join('')}</tbody>`;
+}
+$('#runs').addEventListener('click',async e=>{
+  const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');
+  if(l){const r=runs.find(x=>x.id===l.dataset.load);if(!r)return;Object.assign(st,{tickers:r.settings.tickers.slice(),scen:r.settings.scen||'kde',risk:r.settings.risk,wmax:r.settings.wmax,cash:r.settings.cash,years:r.settings.years});syncControls();saveSettings();window.scrollTo({top:0,behavior:'smooth'});await ensure(st.tickers);compute()}
+  if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Confirm delete';return}try{await db.doc('runs/'+d.dataset.del).delete();runs=runs.filter(x=>x.id!==d.dataset.del);renderRuns()}catch(err){d.textContent='Could not delete'}}
+});
+
+/* keep prices current: pull each finished month once it exists */
+let autoBusy=false;
+async function autoUpdate(){
+  if(!mcp||busy||autoBusy)return;autoBusy=true;
+  try{const before=JSON.stringify(st.tickers.map(s=>prices[s]&&prices[s].through));await ensure(st.tickers,'auto');const tbNew=await ensureTbill('auto');
+    if(tbNew||JSON.stringify(st.tickers.map(s=>prices[s]&&prices[s].through))!==before){labels();renderPT();await compute()}
+    if(!st.tickers.some(s=>failed.has(s)))setStatus(freshText())}finally{autoBusy=false}
+}
+setInterval(()=>{if(document.visibilityState==='visible')autoUpdate()},6*36e5);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoUpdate()});
+/* desktop app: install button in Claude, app icon inside the installed app */
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#10223a';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();
+  [[52,150,40,58],[108,108,40,100],[164,64,40,144]].forEach(([x,y,w,h])=>{g.fillStyle='#ff7a1a';g.beginPath();g.roundRect(x,y,w,h,8);g.fill()});
+  g.strokeStyle='#4fb3e8';g.lineWidth=12;g.lineCap='round';g.beginPath();g.moveTo(44,120);g.lineTo(120,84);g.lineTo(212,44);g.stroke();return c.toDataURL('image/png')}
+async function setupDesktop(){
+  const C=window.claude,d=C&&C.use?await C.use('desktop').catch(()=>null):null;if(!d)return;
+  if(d.app&&d.app.dock){d.app.dock.setIcon(drawIcon()).catch(()=>{});return}
+  if(!d.install)return;const b=$('#install');
+  const offer=state=>{if(state==='available'){b.textContent='Install as desktop app';b.onclick=()=>d.install.request().then(offer).catch(()=>{});b.hidden=false}
+    else if(state==='installed'&&d.install.open){b.textContent='Open desktop app';b.onclick=()=>d.install.open().catch(()=>{});b.hidden=false}
+    else if(state!=='cancelled'&&state!=='opened')b.hidden=true};
+  offer(await d.install.state().catch(()=>'unavailable'));
+}
+/* boot */
+const within=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+async function loadDb(){
+  const[set,pr,tbd]=await Promise.all([db.doc('settings/main').get(),db.collection('prices').get(),db.doc('rates/tbill3m').get()]);
+  if(tbd.exists){const v=tbd.data();if(v&&Array.isArray(v.dates)&&Array.isArray(v.vals))setTb({...v,dates:v.dates.slice(),vals:v.vals.slice()})}
+  if(set.exists){const v=set.data();for(const k of Object.keys(st))if(v[k]!=null)st[k]=Array.isArray(v[k])?v[k].slice():v[k]}
+  for(const d of pr.docs){const v=d.data();if(v&&Array.isArray(v.dates)&&Array.isArray(v.adj))prices[v.symbol||d.id]={...v,dates:v.dates.slice(),adj:v.adj.slice()}}
+}
+async function loadExtras(){
+  try{const q=await db.collection('runs').orderBy('createdAt','desc').limit(30).get();runs=q.docs.map(d=>({id:d.id,...d.data()}));renderRuns()}catch(e){$('#runs').innerHTML='<tbody><tr><td class="note">Could not load saved runs.</td></tr></tbody>'}
+}
+syncControls();renderRuns();render();
+(async()=>{
+  const C=window.claude,use=n=>C&&C.use?C.use(n).catch(()=>null):Promise.resolve(null);
+  if(!window.solver){setStatus('The optimizer library did not load. Reload the page.');return}
+  [db,mcp]=await Promise.all([use('db'),use('mcp')]);
+  if(db){try{await within(loadDb(),10000)}catch(e){setStatus('Saved data is slow to load. Fetching fresh prices instead.')}syncControls();compute();loadExtras()}
+  else $('#runs').innerHTML='<tbody><tr><td class="note">Saved runs appear when the app is opened on claude.ai.</td></tr></tbody>';
+  if(!db&&!mcp){const e=embedded();if(e){offline=e;st.tickers=e.tickers.slice();Object.assign(prices,e.prices);if(e.tbill)setTb(e.tbill);syncControls();labels();renderPT();await compute();setStatus(offlineText());return}}
+  if(!mcp&&!st.tickers.some(s=>prices[s])){setStatus(mcpMsg({code:'no_mcp'}));$('#csvbox').open=true;render();return}
+  await ensure(st.tickers);await ensureTbill();labels();renderPT();await compute();await autoUpdate();
+})();
+setupDesktop();
+}
+</script>
+</body>
+</html>

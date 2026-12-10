@@ -1,0 +1,150 @@
+"""Checks skills/portfolio-lab/scripts/build_offline_page.py, the Claude Code price loader, against a
+stand-in for Alpha Vantage. No network and no real key are used.
+Usage: python check_loader.py"""
+import contextlib, datetime as dt, importlib.util, io, json, math, os, re, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location('loader', ROOT / 'skills' / 'portfolio-lab' / 'scripts' / 'build_offline_page.py')
+L = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(L)
+
+TODAY = dt.date(2026, 12, 10)
+KEY = 'TESTKEY123'
+L.today = lambda: TODAY
+L.time.sleep = lambda s: None
+calls = []
+
+
+def monthly_csv(sym, start=2001, partial=True):
+    rows, p = [], 100.0
+    seed = sum(map(ord, sym))
+    for y in range(start, 2027):
+        for m in range(1, 13):
+            if (y, m) > (2026, 12) or (y, m) == (2026, 12) and not partial:
+                break
+            p *= 1 + 0.006 + 0.04 * math.sin(seed + y * 12 + m)
+            day = 9 if (y, m) == (2026, 12) else 28
+            rows.append(f'{y}-{m:02d}-{day},{p:.2f},{p:.2f},{p:.2f},{p:.2f},{p:.4f},1000,0.0000')
+    return 'timestamp,open,high,low,close,adjusted close,volume,dividend amount\n' + '\n'.join(reversed(rows))
+
+
+def tbill_csv():
+    rows = [f'{y}-{m:02d}-01,{2 + math.sin(y + m / 12):.2f}' for y in range(1995, 2027) for m in range(1, 13) if (y, m) <= (2026, 11)]
+    return 'timestamp,value\n' + '\n'.join(reversed(rows))
+
+
+def server(limit_after=None, bad_key=False):
+    def fetch(params):
+        calls.append(dict(params))
+        assert params.get('apikey') == KEY, 'the key must be sent to Alpha Vantage'
+        if bad_key:
+            return json.dumps({'Error Message': f'the parameter apikey is invalid or missing. Key {KEY}.'})
+        if limit_after is not None and len(calls) > limit_after:
+            return json.dumps({'Information': f'We have detected your API key as {KEY} and our standard API rate limit is 25 requests per day.'})
+        if params['function'] == 'TREASURY_YIELD':
+            assert params == {'function': 'TREASURY_YIELD', 'interval': 'monthly', 'maturity': '3month', 'datatype': 'csv', 'apikey': KEY}
+            return tbill_csv()
+        if params['symbol'] == 'ZZZZ':
+            return json.dumps({'Error Message': 'Invalid API call. Please retry or visit the documentation.'})
+        return monthly_csv(params['symbol'], start=2025 if params['symbol'] == 'NEWB' else 2001)
+    return fetch
+
+
+def run(args, fetch, key=KEY):
+    calls.clear()
+    L.fetch_text = fetch
+    for v in L.KEY_VARS:
+        os.environ.pop(v, None)
+    if key:
+        os.environ['ALPHAVANTAGE_API_KEY'] = key
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = L.main(args)
+        except SystemExit as e:
+            code = e.code
+    text = out.getvalue() + err.getvalue()
+    assert KEY not in text, 'the key must never be printed'
+    return code, text
+
+
+def embedded(page):
+    html = page.read_text(encoding='utf-8')
+    m = re.search(r'<script type="application/json" id="pl-data">(.*?)</script>', html, re.S)
+    assert m and html.count('id="pl-data"') == 1, 'the page must hold exactly one data block'
+    assert '</script' not in m.group(1)
+    return json.loads(m.group(1))
+
+
+failures = []
+
+
+def main():
+    global failures
+
+
+    def check(name, ok, detail=''):
+        print(('PASS ' if ok else 'FAIL ') + name + (f' ({detail})' if detail and not ok else ''))
+        if not ok:
+            failures.append(name)
+
+
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / 'portfolio-lab.html'
+        data = Path(tmp) / 'portfolio-lab-data.json'
+
+        code, out = run(['--out', str(page)], server())
+        d = embedded(page)
+        check('first run builds the page with the 10 default tickers', code == 0 and d['tickers'] == L.DEFAULT, out)
+        check('first run uses 11 requests (10 tickers + Treasury bills)', len(calls) == 11, len(calls))
+        check('prices stop at the last finished month', all(d['prices'][t]['dates'][-1] == '2026-11' for t in d['tickers']))
+        check('at most 241 months per ticker, oldest first', all(len(d['prices'][t]['dates']) == 241 and d['prices'][t]['dates'] == sorted(d['prices'][t]['dates']) for t in d['tickers']))
+        check('Treasury bill rates through the last finished month', d['tbill']['dates'][-1] == '2026-11' and len(d['tbill']['dates']) == 300)
+        check('saved date recorded', d['savedAt'] == '2026-12-10')
+        check('data file written next to the page', data.exists())
+
+        code, out = run(['--out', str(page)], server())
+        check('second run the same month downloads nothing', code == 0 and len(calls) == 0, len(calls))
+
+        code, out = run(['--out', str(page)], server(), key='')
+        check('without a key, saved prices still rebuild the page', code == 0 and len(calls) == 0 and embedded(page)['tickers'] == L.DEFAULT, out)
+
+        code, out = run(['--out', str(page), '--add', 'tsla,zzzz', '--remove', 'XOM'], server())
+        d = embedded(page)
+        check('--add and --remove change the list and fetch only the new ticker', code == 0 and 'TSLA' in d['tickers'] and 'XOM' not in d['tickers'] and len(calls) == 2, [c.get('symbol') for c in calls])
+        check('an unknown ticker is reported and dropped from the saved list', 'ZZZZ' not in json.loads(data.read_text())['tickers'] and 'ZZZZ' in out)
+
+        code, out = run(['--out', str(page), '--add', 'NEWB'], server())
+        check('a ticker with under 2 years of prices is reported and dropped', 'NEWB' not in embedded(page)['tickers'] and 'NEWB' not in json.loads(data.read_text())['tickers'] and 'less than 2 years' in out)
+
+        page2 = Path(tmp) / 'second.html'
+        code, out = run(['--out', str(page2)], server(limit_after=4))
+        d2 = embedded(page2)
+        check('hitting the rate limit keeps what loaded and says so', code == 0 and d2['tickers'] == L.DEFAULT[:4] and 'limit reached' in out, out)
+        code, out = run(['--out', str(page2)], server())
+        check('the next run fetches only what is missing', code == 0 and len(calls) == 7 and embedded(page2)['tickers'] == L.DEFAULT, len(calls))
+
+        page3 = Path(tmp) / 'third.html'
+        code, out = run(['--out', str(page3)], server(bad_key=True))
+        check('a rejected key stops at once with a clear message', code == 3 and len(calls) == 1 and 'did not accept the API key' in out, out)
+        code, out = run(['--out', str(page3)], server(), key='')
+        check('no key and nothing saved stops with instructions', code == 2 and 'ALPHAVANTAGE_API_KEY' in out and not page3.exists(), out)
+
+        def no_certs(params):
+            calls.append(dict(params))
+            raise L.urllib.error.URLError(L.ssl.SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate'))
+        code, out = run(['--out', str(Path(tmp) / 'certs.html')], no_certs)
+        check('missing Python certificates: stops after one try with the Mac fix', code == 3 and len(calls) == 1 and 'Install Certificates.command' in out, out)
+
+        code, out = run(['--out', str(Path(tmp) / 'x.html'), '--tickers', 'AAPL,<script>'], server())
+        check('tickers are validated', code not in (0, None) and 'is not a ticker' in str(out) + str(code))
+
+    if failures:
+        print(f'\nFAIL: {len(failures)} check(s) failed')
+        sys.exit(1)
+    print('\nPASS: the Claude Code price loader works as described')
+
+
+if __name__ == '__main__':
+    main()

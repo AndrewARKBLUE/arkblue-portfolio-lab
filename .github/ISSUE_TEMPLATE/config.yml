@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup help
+    url: https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/blob/main/SETUP.md
+    about: Step-by-step setup and what each message in the app means.
+  - name: Report a security problem
+    url: https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/security/advisories/new
+    about: Report it privately, not as a public issue.

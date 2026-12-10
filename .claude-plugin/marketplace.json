@@ -1,0 +1,14 @@
+{
+  "name": "arkblue",
+  "description": "Plugins by Andrew Choma (ARKBLUE): Portfolio Lab, a personal portfolio optimizer for Claude.",
+  "owner": {
+    "name": "Andrew Choma"
+  },
+  "plugins": [
+    {
+      "name": "arkblue-portfolio-lab",
+      "source": "./",
+      "description": "Builds you a personal portfolio app inside Claude using NVIDIA's Mean-CVaR method and your own Alpha Vantage key, as a live app in the Claude app or a page with saved prices in Claude Code."
+    }
+  ]
+}

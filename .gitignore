@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+__MACOSX/
+node_modules/
+tests/cases.json
+__pycache__/
+# pages and saved prices made by the Claude Code loader
+/portfolio-lab.html
+/portfolio-lab-data.json

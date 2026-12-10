@@ -1,0 +1,119 @@
+# Portfolio Lab setup guide
+
+## What Portfolio Lab is
+
+Portfolio Lab is a free Claude plugin that builds you a personal portfolio app: pick any stocks or ETFs, turn a risk dial, and it finds the mix with the best return for the downside risk you choose. It uses the Mean-CVaR method from NVIDIA's Quantitative Portfolio Optimization example, solved in your browser, on monthly prices from your own Alpha Vantage account.
+
+The app shows your mix in dollars, a range of possible outcomes, a risk-versus-return chart and a walk-forward backtest against an equal split and the S&P 500. It saves your settings and runs, and adds each new month of prices by itself.
+
+You can run it as often as you like. Every calculation happens in your browser, with no daily cap and no Claude messages used; your free Alpha Vantage requests go only to loading new tickers and new months.
+
+**What you need**
+
+- A paid Claude plan (Pro, Max, Team or Enterprise), which plugins require
+- A free Alpha Vantage API key (Step 1)
+- About 10 minutes
+
+## Step 1: Get a free Alpha Vantage API key
+
+Alpha Vantage supplies the prices. Its free key costs nothing.
+
+1. Go to [alphavantage.co/support/#api-key](https://www.alphavantage.co/support/#api-key).
+2. Pick the description that fits you, enter your email and request the free key.
+3. Copy the key and keep it somewhere safe. You paste it once, in Step 2. Never paste it into a chat with Claude.
+
+## Step 2: Connect Alpha Vantage in Claude
+
+1. In Claude, open **Customize** in the left sidebar and go to **Connectors**.
+2. Find **Alpha Vantage MCP Server** in the directory and add it.
+3. When its sign-in page opens, paste your API key and authorize access.
+
+Portfolio Lab uses three of the connector's tools: monthly adjusted prices, the 3-month Treasury yield and symbol search.
+
+If you prefer, you can add it as a custom connector instead with the URL `https://mcp.alphavantage.co/mcp`. Whatever name you give it, Portfolio Lab's setup adapts to it.
+
+## Step 3: Install the Portfolio Lab plugin
+
+**From Claude's directory** (once it's listed): **Customize**, then **Plugins**, then **Discover**. Select **Portfolio Lab** and click **Add**.
+
+**From GitHub** (works now):
+
+1. Open **Customize** and go to **Plugins**.
+2. Click **Add**, then **Add marketplace**, then **Add from a repository**.
+3. Enter `AndrewARKBLUE/arkblue-portfolio-lab`, then add **Portfolio Lab** from that marketplace.
+
+**In Claude Code:** see [Using Portfolio Lab in Claude Code](#using-portfolio-lab-in-claude-code) below.
+
+## Step 4: Ask Claude to build your Portfolio Lab
+
+1. In a new chat in the Claude app (web or desktop), ask: **Set up Portfolio Lab.**
+2. Claude publishes your own copy of the app as an artifact, connected to your Alpha Vantage connector. Only you can see it unless you share it.
+3. Open it. When Claude asks whether the app may use Alpha Vantage, choose **Allow**.
+4. The first load uses about 11 Alpha Vantage requests (10 starter tickers plus Treasury bill rates) and takes about 15 seconds. The line under the big numbers shows progress, then "Prices through" the latest finished month.
+
+After that, prices are saved, and each finished month is added automatically whenever the app is open, at one request per ticker per month. In the Claude desktop app, **Install as desktop app** gives Portfolio Lab its own window and icon. To get a newer version of the app later, ask Claude: **Update my Portfolio Lab.** Your saved prices, settings and runs carry over.
+
+## Using Portfolio Lab in Claude Code
+
+Claude Code has no artifacts, so Portfolio Lab becomes a page file that you open in your web browser. A small tool built into the plugin downloads prices from Alpha Vantage with your key and saves them inside the page.
+
+1. Get a free Alpha Vantage key (Step 1).
+2. Install the plugin: run `/plugin marketplace add AndrewARKBLUE/arkblue-portfolio-lab`, then `/plugin install arkblue-portfolio-lab@arkblue`.
+3. Save your key in the plugin's settings. Claude Code asks for it when you turn the plugin on, or run `/plugin configure arkblue-portfolio-lab@arkblue`. Paste the key into the masked box, save, and restart Claude Code. Claude Code keeps it in your system's secure storage. Never paste the key into the chat.
+4. Ask: **Set up Portfolio Lab.** The tool writes `portfolio-lab.html` and `portfolio-lab-data.json` (the saved prices) to your project folder, using about 11 Alpha Vantage requests the first time.
+5. Open `portfolio-lab.html` in your browser. Claude can open it for you.
+
+Later, ask **Refresh Portfolio Lab** after a month ends, or **Add VOO to Portfolio Lab** to change tickers. Only new months and new tickers are downloaded.
+
+The tool needs Python 3.8 or later, run as `python3`, and uses only Python's standard library. The page with saved prices does all the app's math and every setting, and cash earns the Treasury bill rate. It can't download prices or look up tickers itself, and settings reset when you reopen it.
+
+**Another way to give it your key:** if you'd rather keep the key in your terminal, or `python3` isn't available (some Windows setups), set it before starting Claude Code, and Claude runs the price loader directly. On Mac or Linux: `export ALPHAVANTAGE_API_KEY=your_key` (add the line to `~/.zshrc` or `~/.bashrc` to keep it). On Windows: `setx ALPHAVANTAGE_API_KEY your_key`, then open a new terminal.
+
+Without a key or without Python, Claude saves the basic version instead: the same page with no prices in it. Paste monthly prices from a spreadsheet under **Prices and method** (a date column, then one column per ticker) and every chart works. It can't download prices, look up tickers, earn a Treasury rate on cash or keep anything after you close it.
+
+## Add your own tickers
+
+Portfolio Lab starts with 10 tickers: SPY, QQQ, VNQ, TLT, GLD, AAPL, MSFT, NVDA, JPM and XOM. Change them any time under **Tickers**:
+
+- **Add a ticker:** type it, such as VOO or AMZN, and press **Add**.
+- **Find by name:** type a company or fund name, such as Tesla or Vanguard, and press **Find by name**. Tap a result to add it. Each result shows its type, market and currency.
+- **Remove a ticker:** press the × on its chip.
+
+What to know:
+
+- You can hold up to 20 tickers.
+- US stocks and ETFs work, and so do many international listings. Those carry a market suffix, such as `.LON` for London or `.TRT` for Toronto, and their prices stay in their own currency.
+- Each ticker needs at least 2 years of monthly prices. The app uses only the months that all your tickers share, so one recent listing shortens the history for the whole mix. The walk-forward test needs 7 shared years.
+- Each new ticker uses one Alpha Vantage request.
+
+## What each setting does
+
+| Setting | What it does | Good starting point |
+| --- | --- | --- |
+| Amount to invest, Add each month | Shows each holding in dollars and sizes the outcome range under What could happen | Your own numbers |
+| Risk dial | Left chases return, right protects against bad months. Presets: Aggressive, Balanced, Cautious | Balanced |
+| Most in any one holding | The cap on any single ticker | 30% |
+| Cash allowed | 0% to 100%. Cash earns the 3-month US Treasury bill rate of each past month, so cautious settings lean toward cash for honest reasons | 0%, fully invested |
+| History to learn from | How many past years the optimizer uses: 5, 10, 15 or 20 | 10 years |
+| Scenarios | 1,000 scenario months generated from your history the way NVIDIA's example does, or your real past months only | Generated |
+
+Two more controls: **Years ahead** under What could happen sets the outcome horizon from 1 to 20 years, and **Save this run** keeps a mix you want to come back to.
+
+## Limits and troubleshooting
+
+Alpha Vantage's free plan allows about 25 requests a day and 1 request per second. Saved prices cost nothing to reopen.
+
+| Message | What it means | What to do |
+| --- | --- | --- |
+| Alpha Vantage free-plan limit reached for now | You hit the daily limit or sent requests too fast | Wait a minute and press Refresh prices; if it repeats, try again tomorrow |
+| Add the Alpha Vantage connector in claude.ai Settings → Connectors | The connector isn't connected to your account | Do Step 2 |
+| Reconnect Alpha Vantage in claude.ai Settings → Connectors | The connector's sign-in expired | Reconnect it under Customize, then Connectors |
+| Alpha Vantage is not allowed for this app yet | You declined the app's request to use the connector | Press Refresh prices and choose Allow |
+| Alpha Vantage doesn't know this ticker | The symbol isn't one Alpha Vantage recognizes | Remove it, type the company name and press Find by name |
+| Less than 2 years of monthly prices | The ticker is too new | Choose an older ticker or wait |
+| Needs at least 7 years of prices shared by all your tickers | A young ticker is shortening the shared history | Remove it to see the walk-forward test |
+| Connectors are not available in this view | The page was opened outside the Claude app | Open it in Claude on the web or desktop, or paste monthly prices under Prices and method |
+
+## Disclaimer
+
+Portfolio Lab is an educational tool, not investment advice. Its results come from past prices, and past returns don't predict future ones. It never tells you what to buy or sell. Check any decision with a licensed financial advisor.

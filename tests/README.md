@@ -1,0 +1,25 @@
+# Tests
+
+These scripts are for developers. The plugin never runs them, and GitHub runs them on every push and pull request.
+
+| Script | What it checks |
+| --- | --- |
+| `make_cases.py` | Writes `cases.json`: 18 reference answers from CVXPY, a standard Python optimization library, using the HiGHS solver |
+| `check_optimizer.js` | Loads the optimizer functions and the bundled javascript-lp-solver straight from `skills/portfolio-lab/assets/portfolio-lab.html` and compares each answer with CVXPY's |
+| `check_page.js` | Checks that the page loads nothing from other websites and that its bundled solver works |
+| `check_loader.py` | Runs the Claude Code price loader against a stand-in for Alpha Vantage: first build, no re-download in the same month, added and removed tickers, unknown tickers, the rate limit, a rejected key, a missing key, and that the key is never printed |
+| `check_mcp_server.py` | Runs the plugin's built-in Claude Code tool: the MCP handshake over stdio, its two tools, the key from the plugin's settings or the terminal, a missing or rejected key, and that the key never appears in a tool result |
+
+```bash
+cd tests
+pip install cvxpy numpy
+python make_cases.py            # writes cases.json with 18 reference answers
+node check_optimizer.js         # prints the gap for each case and PASS or FAIL
+node check_page.js              # PASS or FAIL
+python check_loader.py          # PASS or FAIL for each loader check
+python check_mcp_server.py      # PASS or FAIL for each built-in tool check
+```
+
+None of the checks use the network or a real API key. The Node.js scripts read the page itself, so they test the exact code people run.
+
+The cases cover 10 to 20 assets, 120 to 240 months, risk settings from 0.1 to 10, holding limits from 20% to 100%, and cash from 0% to 100% with and without a cash return. A case passes when the objective value differs from CVXPY's by less than 1e-7.

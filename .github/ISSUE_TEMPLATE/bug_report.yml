@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in Portfolio Lab doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for the report. **Never paste your Alpha Vantage API key** here or anywhere else."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. Include any message the app showed.
+    validations:
+      required: true
+  - type: input
+    id: tickers
+    attributes:
+      label: Tickers
+      description: The tickers you had in the app, if the problem involves prices.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you using it?
+      options:
+        - Claude on the web
+        - Claude desktop app
+        - Claude mobile app
+        - Claude Code
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: Shown in Claude's plugin settings, or in .claude-plugin/plugin.json.

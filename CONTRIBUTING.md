@@ -1,0 +1,42 @@
+# Contributing
+
+Thanks for helping improve Portfolio Lab.
+
+## Report a bug or suggest an idea
+
+Open an [issue](../../issues/new/choose) and pick the bug report or feature request form. Never include your Alpha Vantage API key.
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `.claude-plugin/` | Plugin manifest, marketplace entry and icon |
+| `skills/portfolio-lab/SKILL.md` | The instructions Claude follows to set up the app |
+| `skills/portfolio-lab/assets/portfolio-lab.html` | The whole app in one self-contained page |
+| `skills/portfolio-lab/scripts/build_offline_page.py` | The Claude Code price loader: saves Alpha Vantage prices inside a copy of the page |
+| `skills/portfolio-lab/scripts/mcp_server.py` | The plugin's built-in tool for Claude Code: a local MCP server that runs the loader with the key from the plugin's settings |
+| `tests/` | Optimizer check against CVXPY, a check that the page loads nothing from other websites, and checks of the Claude Code price loader and built-in tool |
+| `docs/images/` | README screenshots |
+
+## Run the tests
+
+You need Python 3.10 or later and Node.js 18 or later.
+
+```bash
+pip install cvxpy numpy
+cd tests
+python make_cases.py        # writes cases.json with CVXPY reference answers
+node check_optimizer.js     # in-browser optimizer vs CVXPY
+node check_page.js          # the page loads nothing from other websites
+python check_loader.py      # the Claude Code price loader, against a stand-in for Alpha Vantage
+python check_mcp_server.py  # the built-in tool: MCP handshake, tools, and the key never shown
+```
+
+From the folder above the plugin, `claude plugin validate ./arkblue-portfolio-lab` checks the plugin's structure.
+
+## Pull requests
+
+- Keep the page self-contained: no scripts, fonts, styles or images from other websites.
+- If you change the optimizer functions, run both test scripts and say what changed in the pull request.
+- Raise `version` in `.claude-plugin/plugin.json` and add a line to `CHANGELOG.md` for each release.
+- Portfolio Lab is educational. Keep wording free of buy or sell recommendations.
