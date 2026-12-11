@@ -257,3 +257,7 @@ Portfolio Lab is an educational tool, not investment advice. Its results come fr
 Modeled after NVIDIA's [Quantitative Portfolio Optimization developer example](https://build.nvidia.com/nvidia/quantitative-portfolio-optimization). This plugin reimplements the published method, contains no NVIDIA code, and is not affiliated with or endorsed by NVIDIA or Alpha Vantage. Linear programs are solved with [javascript-lp-solver](https://github.com/JWally/jsLPSolver) 0.4.24 (Unlicense, public domain), stored unchanged inside the page. Market data from [Alpha Vantage](https://www.alphavantage.co) under each user's own account.
 
 MIT License. See [LICENSE](LICENSE).
+
+## Trademarks
+
+ARKBLUE™ and the Portfolio Lab icon are trademarks of ARKBLUE Development LLC. The MIT license covers the code in this repository, not these names or logos. You're welcome to use, change and share the code under that license, but please give your version its own name and icon, and don't suggest that it comes from or is endorsed by ARKBLUE Development LLC or the ARKBLUE brand.
