@@ -2,6 +2,15 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-11
+
+Three features from the roadmap.
+
+- **Compare with what you hold now.** Enter your current holdings in dollars or percent and see them beside the optimized mix on the same months: expected return, average loss in the worst 5% of months, swings, worst month, the walk-forward test and the outcome range, holding by holding. What you hold also shows on the risk-versus-return chart and in the walk-forward test. In the Claude app it's saved in a private part of the app's storage that only you can read, even if you share the app
+- **Export to a spreadsheet.** Save your settings, mix, comparison, figures, walk-forward test and outcome range as a CSV file, or copy them as a table to paste into a spreadsheet. The Claude app uses Claude's download permission, so the skill now declares `downloads` and `user`, and declares them before republishing an older copy
+- **Free-request counter.** The app shows how many of Alpha Vantage's 25 free daily requests Portfolio Lab has used today; answers Claude serves from its cache don't count. In Claude Code, the page builder keeps the count in the data file, prints it, and the status tool reports it
+- New test of the counter, comparison and export helpers, run on every push
+
 ## [1.1.2] - 2026-12-11
 
 - The plugin's description now says it uses the Mean-CVaR method from NVIDIA's portfolio optimization developer example, so it doesn't read as if NVIDIA made the plugin

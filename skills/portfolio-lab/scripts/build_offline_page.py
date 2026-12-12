@@ -30,6 +30,7 @@ DEFAULT = ['SPY', 'QQQ', 'VNQ', 'TLT', 'GLD', 'AAPL', 'MSFT', 'NVDA', 'JPM', 'XO
 TICKER = re.compile(r'^[A-Z0-9][A-Z0-9.\-]{0,14}$')
 PAUSE = 1.3          # the free plan allows about 1 request per second
 MAX_TICKERS = 20
+DAILY_LIMIT = 25     # free plan: requests a day
 
 
 def cert_help():
@@ -151,7 +152,7 @@ class Session:
 
     def start(self):
         r = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {},
-                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.1.1'}})
+                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.2.0'}})
         self.version = r.get('protocolVersion') or PROTOCOL
         self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 
@@ -305,10 +306,17 @@ def load_data(path):
         return {}
 
 
+def used_today(data):
+    """Alpha Vantage requests this folder's page builder made today, from the saved data file."""
+    u = data.get('usage') if isinstance(data.get('usage'), dict) else {}
+    n = u.get('requests')
+    return int(n) if u.get('day') == today().isoformat() and isinstance(n, int) and n > 0 else 0
+
+
 def build_page(data, out):
     html = TEMPLATE.read_text(encoding='utf-8')
     payload = {'tickers': data['tickers'], 'prices': {s: data['prices'][s] for s in data['tickers'] if s in data['prices']},
-               'tbill': data.get('tbill'), 'savedAt': today().isoformat()}
+               'tbill': data.get('tbill'), 'savedAt': today().isoformat(), 'usage': data.get('usage')}
     blob = json.dumps(payload, separators=(',', ':')).replace('<', '\\u003c')
     tag = f'<script type="application/json" id="pl-data">{blob}</script>\n'
     if html.count('</head>') != 1:
@@ -339,6 +347,7 @@ def main(argv=None, key=None):
         return 0 if TEMPLATE.exists() else 1
 
     data = load_data(data_file)
+    earlier = used_today(data)
     prices = data.get('prices') if isinstance(data.get('prices'), dict) else {}
     tickers = [t for t in data.get('tickers', []) if isinstance(t, str) and TICKER.match(t)] or DEFAULT[:]
     if a.tickers:
@@ -401,6 +410,7 @@ def main(argv=None, key=None):
     tickers = [t for t in tickers if t not in unknown]
     ready = [t for t in tickers if t in prices]
     data = {'tickers': tickers, 'prices': {t: prices[t] for t in ready}, 'tbill': tbill,
+            'usage': {'day': today().isoformat(), 'requests': earlier + used},
             'note': 'Monthly adjusted prices from Alpha Vantage, saved by Portfolio Lab for this page. Personal use only.'}
     data_file.write_text(json.dumps(data, indent=1), encoding='utf-8')
     if len(ready) < 2:
@@ -416,7 +426,7 @@ def main(argv=None, key=None):
     through = min(prices[t]['dates'][-1] for t in ready)
     print(f'\nWrote {out}')
     print(f'Tickers with prices: {", ".join(ready)} (through {through})')
-    print(f'Alpha Vantage requests used: {used}')
+    print(f'Alpha Vantage requests used: {used} ({earlier + used} of the free plan\'s {DAILY_LIMIT} a day used by Portfolio Lab in this folder today)')
     for t, m in problems.items():
         print(f'Not loaded: {t}: {m}' + (' (removed from the list)' if t in unknown else ''))
     if stopped:

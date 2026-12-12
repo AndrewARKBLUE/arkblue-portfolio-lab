@@ -4,7 +4,7 @@
 
 Portfolio Lab is a free Claude plugin that builds you a personal portfolio app: pick any stocks or ETFs, turn a risk dial, and it finds the mix with the best return for the downside risk you choose. It uses the Mean-CVaR method from NVIDIA's Quantitative Portfolio Optimization example, solved in your browser, on monthly prices from your own Alpha Vantage account.
 
-The app shows your mix in dollars, a range of possible outcomes, a risk-versus-return chart and a walk-forward backtest against an equal split and the S&P 500. It saves your settings and runs, and adds each new month of prices by itself.
+The app shows your mix in dollars, a range of possible outcomes, a risk-versus-return chart and a walk-forward backtest against an equal split and the S&P 500. You can compare the mix with what you hold now and export your results to a spreadsheet. It saves your settings and runs, adds each new month of prices by itself, and shows how many of your free Alpha Vantage requests it has used today.
 
 You can run it as often as you like. Every calculation happens in your browser, with no daily cap and no Claude messages used; your free Alpha Vantage requests go only to loading new tickers and new months.
 
@@ -89,7 +89,22 @@ What to know:
 - You can hold up to 20 tickers.
 - US stocks and ETFs work, and so do many international listings. Those carry a market suffix, such as `.LON` for London or `.TRT` for Toronto, and their prices stay in their own currency.
 - Each ticker needs at least 2 years of monthly prices. The app uses only the months that all your tickers share, so one recent listing shortens the history for the whole mix. The walk-forward test needs 7 shared years.
-- Each new ticker uses one Alpha Vantage request.
+- Each new ticker uses one Alpha Vantage request. The line under the ticker list shows how many of your 25 free daily requests Portfolio Lab has used today.
+
+## Compare with what you hold now
+
+Under **Compare with what you hold now**, type what you hold today in any of your tickers and in cash, in dollars or percent (pick under **Enter as**). Portfolio Lab measures it on the same past months as the optimized mix and shows the two side by side: expected yearly return, average loss in the worst 5% of months, yearly swings, worst month and the walk-forward test, then each holding's weight in both. What you hold also appears as an orange ring on the risk-versus-return chart, as a dashed line in the walk-forward test, and in the note under What could happen.
+
+- To include a holding that isn't in your tickers, add it as a ticker first.
+- Percentages that don't add up to 100 are scaled to 100, and the app says so.
+- In the Claude app, what you enter is saved in a private part of the app's storage that only you can read, even if you share the app. In Claude Code's page it's cleared when you close the page.
+- The comparison shows the difference between the two mixes, not a recommendation to trade. Selling can mean taxes and fees.
+
+## Export to a spreadsheet
+
+Under your mix, **Export to spreadsheet** saves a CSV file with your settings, the mix, the comparison with what you hold, the figures, the walk-forward test and the outcome range. It opens in Excel, Google Sheets or Numbers. In the Claude app, Claude asks you to confirm the download. **Copy as table** copies the same results so you can paste them straight into a spreadsheet.
+
+If the app says downloads aren't turned on, your copy is older than this feature: ask Claude to **Update my Portfolio Lab**.
 
 ## What each setting does
 
@@ -106,7 +121,7 @@ Two more controls: **Years ahead** under What could happen sets the outcome hori
 
 ## Limits and troubleshooting
 
-Alpha Vantage's free plan allows about 25 requests a day and 1 request per second. Saved prices cost nothing to reopen.
+Alpha Vantage's free plan allows about 25 requests a day and 1 request per second. Saved prices cost nothing to reopen. The app's counter shows Portfolio Lab's own requests today, on your device's clock; requests other apps make with the same key count toward the limit too.
 
 | Message | What it means | What to do |
 | --- | --- | --- |

@@ -77,6 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     text, err = call('status', {'folder': tmp}, {})
     check('status reports saved prices and no key, without failing', not err and 'TSLA' in text and 'not set' in text and '/plugin configure' in text, text)
+    check("status reports today's Alpha Vantage requests", 'Alpha Vantage requests used here today:' in text and "of the free plan's 25 a day" in text, text)
 
     text, err = call('build_page', {'folder': tmp}, {'PORTFOLIO_LAB_AV_KEY': '${user_config.alphavantage_api_key}'})
     check('an unfilled setting counts as no key, and saved prices still rebuild the page', not err and page.exists(), text)

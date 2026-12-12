@@ -103,6 +103,8 @@ def main():
         check('Treasury bill rates through the last finished month', d['tbill']['dates'][-1] == '2026-11' and len(d['tbill']['dates']) == 300)
         check('saved date recorded', d['savedAt'] == '2026-12-10')
         check('data file written next to the page', data.exists())
+        check("today's request count is saved and put in the page", d.get('usage') == {'day': '2026-12-10', 'requests': 11} and json.loads(data.read_text())['usage'] == d['usage'], d.get('usage'))
+        check('the report says how many of the 25 free requests were used today', 'Alpha Vantage requests used: 11 (11 of the free plan' in out, out)
 
         code, out = run(['--out', str(page)], server(), typed='')
         check('second run the same month downloads nothing and does not ask for the key', code == 0 and len(calls) == 0 and run.prompts == 0, (len(calls), run.prompts))
@@ -113,7 +115,12 @@ def main():
         code, out = run(['--out', str(page), '--add', 'tsla,zzzz', '--remove', 'XOM'], server())
         d = embedded(page)
         check('--add and --remove change the list and fetch only the new ticker', code == 0 and 'TSLA' in d['tickers'] and 'XOM' not in d['tickers'] and len(calls) == 2, [c.get('symbol') for c in calls])
+        check("the same day's count adds up across runs", d['usage'] == {'day': '2026-12-10', 'requests': 13}, d['usage'])
         check('an unknown ticker is reported and dropped from the saved list', 'ZZZZ' not in json.loads(data.read_text())['tickers'] and 'ZZZZ' in out)
+        L.today = lambda: TODAY + dt.timedelta(days=1)
+        code, out = run(['--out', str(page)], server(), typed='')
+        check('a new day starts the count again', json.loads(data.read_text())['usage'] == {'day': '2026-12-11', 'requests': 0} and len(calls) == 0, json.loads(data.read_text()).get('usage'))
+        L.today = lambda: TODAY
 
         code, out = run(['--out', str(page), '--add', 'NEWB'], server())
         check('a ticker with under 2 years of prices is reported and dropped', 'NEWB' not in embedded(page)['tickers'] and 'NEWB' not in json.loads(data.read_text())['tickers'] and 'less than 2 years' in out)

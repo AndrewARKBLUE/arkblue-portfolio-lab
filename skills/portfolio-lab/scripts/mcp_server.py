@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_offline_page as loader  # noqa: E402
 
-SERVER = {'name': 'portfolio-lab', 'version': '1.1.1'}
+SERVER = {'name': 'portfolio-lab', 'version': '1.2.0'}
 VERSIONS = ('2025-06-18', '2025-03-26', '2024-11-05')
 
 TOOLS = [
@@ -121,6 +121,7 @@ def run_status(args):
         lines.append(f'Saved prices: {", ".join(prices)} (all through {ends[0] if ends else "?"})')
         lines.append(f'Page: {"found" if (folder / "portfolio-lab.html").exists() else "not built yet"}')
         lines.append(f'Last finished month: {loader.last_finished_month()}')
+        lines.append(f'Alpha Vantage requests used here today: {loader.used_today(data)} of the free plan\'s {loader.DAILY_LIMIT} a day')
     else:
         lines.append('Saved prices: none in this folder yet')
     if not key:

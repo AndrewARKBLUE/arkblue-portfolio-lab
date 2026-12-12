@@ -29,6 +29,7 @@ cd tests
 python make_cases.py        # writes cases.json with CVXPY reference answers
 node check_optimizer.js     # in-browser optimizer vs CVXPY
 node check_page.js          # the page loads nothing from other websites
+node check_helpers.js       # the request counter, comparison and export helpers
 python check_loader.py      # the Claude Code price loader, against a stand-in for Alpha Vantage
 python check_mcp_client.py  # the connection to Alpha Vantage's MCP server, against a local stand-in
 python check_mcp_server.py  # the built-in tool: MCP handshake, tools, and the key never shown

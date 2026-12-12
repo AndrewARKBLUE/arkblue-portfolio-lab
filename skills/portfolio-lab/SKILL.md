@@ -1,6 +1,6 @@
 ---
 name: portfolio-lab
-description: Build, refresh or update the user's Portfolio Lab app, a personal portfolio optimizer that runs as a Claude artifact on their own Alpha Vantage connector, or as a page with saved prices in Claude Code. Use when the user asks to set up, open, build, rebuild, refresh or update Portfolio Lab, add or remove its tickers, or wants a tool that finds the best mix of their stocks or ETFs for a chosen level of risk, compares a portfolio with the S&P 500, or projects what an amount could grow to.
+description: Build, refresh or update the user's Portfolio Lab app, a personal portfolio optimizer that runs as a Claude artifact on their own Alpha Vantage connector, or as a page with saved prices in Claude Code. Use when the user asks to set up, open, build, rebuild, refresh or update Portfolio Lab, add or remove its tickers, or wants a tool that finds the best mix of their stocks or ETFs for a chosen level of risk, compares a portfolio with the S&P 500 or with what they hold now, projects what an amount could grow to, or exports those results to a spreadsheet.
 ---
 
 # Portfolio Lab
@@ -22,13 +22,14 @@ Read `assets/portfolio-lab.html` in full. It contains exactly one line `const AV
 
 ## 3. Publish it as an artifact
 
-Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` with the icon word `chart`. Then declare the page's capabilities, replacing `<NAME>` with the connector's display name:
+Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` with the icon word `chart`. Then declare the page's capabilities, replacing `<NAME>` with the connector's display name. `user` keeps what the user holds now in a private part of the storage, and `downloads` lets them save the spreadsheet export:
 
 ```json
 {
   "db": {},
   "user": {},
   "desktop": {},
+  "downloads": true,
   "mcp": {
     "servers": [
       {
@@ -40,7 +41,7 @@ Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` 
 }
 ```
 
-If the user already has a Portfolio Lab artifact (list their artifacts and look for that title), republish the new file over it with its current version instead of making a second one. Their saved prices, settings and runs live in that artifact's storage and carry over.
+If the user already has a Portfolio Lab artifact (list their artifacts and look for that title), update it instead of making a second one: first declare the capabilities above on it (an older copy may lack `downloads`), then republish the new file over it with its current version. Their saved prices, settings, runs and holdings live in that artifact's storage and carry over.
 
 ## 4. Tell the user how to start
 
@@ -50,7 +51,9 @@ Keep it short:
 2. The first load pulls about 11 Alpha Vantage requests (10 starter tickers plus Treasury bill rates) and takes about 15 seconds. After that, prices are saved and each finished month is added automatically while the app is open.
 3. Add any stock or ETF with the Add box, or type a company name and press Find by name. Up to 20 tickers.
 4. The free Alpha Vantage plan allows about 25 requests a day and 1 per second, so add new tickers a few at a time.
-5. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
+5. The line under the ticker list shows how many of the 25 free requests Portfolio Lab has used today.
+6. Under Compare with what you hold now, they can enter their current holdings to see them beside the optimized mix; what they enter is saved privately. Export to spreadsheet saves the results as a CSV file, after Claude asks them to confirm the download.
+7. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
 
 ## In Claude Code
 
@@ -60,7 +63,7 @@ Here the app becomes a page file with real prices saved inside it: `portfolio-la
 
 1. **Build:** call `build_page`. Pass the tickers the user asked for as `tickers` (replaces the list, such as `"VOO,QQQ,AAPL"`), `add` or `remove`; with none, it keeps the saved list, or the 10 starter tickers the first time. Up to 20 tickers. Pass `folder` only if the user wants the page somewhere other than the project folder.
 2. **No key:** the tool says so. Tell the user, in one short paragraph, to get a free key at https://www.alphavantage.co/support/#api-key, run `/plugin configure arkblue-portfolio-lab@arkblue` in Claude Code, paste the key into the masked box, save, and restart Claude Code. They must never paste the key into the chat. Offer the basic version meanwhile.
-3. **Report** in a few lines: where the page is, which tickers have prices and through which month, how many Alpha Vantage requests it used, and anything it could not load, with the tool's reason. Offer to open the page in their browser (`open` on Mac, `xdg-open` on Linux, `start` on Windows).
+3. **Report** in a few lines: where the page is, which tickers have prices and through which month, how many Alpha Vantage requests it used and how many of the free plan's 25 a day it has used in that folder today, and anything it could not load, with the tool's reason. Offer to open the page in their browser (`open` on Mac, `xdg-open` on Linux, `start` on Windows).
 
 **Refresh and changes later:** when the user asks to refresh Portfolio Lab, add or remove tickers, or update it to a new month, call `build_page` again with the matching options. It downloads only new months and new tickers; set `refresh` only if they ask to download everything again. Use `status` to see what is saved and whether a key is available.
 
@@ -72,7 +75,7 @@ Here the app becomes a page file with real prices saved inside it: `portfolio-la
 
 **Basic version, with no key or no Python:** copy `assets/portfolio-lab.html` to `portfolio-lab.html` in the project folder. It opens in a browser and works with monthly prices pasted from a spreadsheet, but it can't load prices, look up tickers or keep anything between visits.
 
-What the page with saved prices does on its own: everything in the app's math (the mix, risk-versus-return chart, walk-forward test and outcome range, all settings) using the saved prices. It can't load new prices or look up tickers by name; for those it tells the user to ask Claude Code. Settings reset when the page is reopened.
+What the page with saved prices does on its own: everything in the app's math (the mix, risk-versus-return chart, walk-forward test and outcome range, all settings) using the saved prices, plus the comparison with what the user holds now (not saved there) and the spreadsheet export. It can't load new prices or look up tickers by name; for those it tells the user to ask Claude Code. Settings reset when the page is reopened.
 
 ## Ground rules
 

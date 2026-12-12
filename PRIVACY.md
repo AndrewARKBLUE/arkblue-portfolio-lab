@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Portfolio Lab** · Effective December 10, 2026 · Maintained by Andrew Choma ([@AndrewARKBLUE](https://github.com/AndrewARKBLUE))
+**Portfolio Lab** · Effective December 11, 2026 · Maintained by Andrew Choma ([@AndrewARKBLUE](https://github.com/AndrewARKBLUE))
 
 Portfolio Lab collects nothing for its developer. It has no server of its own, no analytics and no tracking. Everything it saves stays in your own Claude account or on your own computer, and the only outside service it talks to is Alpha Vantage, for market data, with your own key.
 
@@ -9,7 +9,10 @@ Portfolio Lab collects nothing for its developer. It has no server of its own, n
 | Where you use it | What is saved | Where it lives |
 | --- | --- | --- |
 | Claude app (web or desktop) | Your settings, tickers, the dollar amounts you type, saved runs, monthly prices, Treasury bill rates, and the last price-loading error message | The storage of your own Portfolio Lab artifact, in your Claude account |
-| Claude Code | Your tickers and the monthly prices and Treasury bill rates for them | Two files in your project folder: `portfolio-lab.html` and `portfolio-lab-data.json` |
+| Claude app (web or desktop) | What you hold now, if you enter it under Compare, and the number of Alpha Vantage requests the app made today | A private part of that storage that only you can read, even if you share the app |
+| Claude Code | Your tickers, the monthly prices and Treasury bill rates for them, and the number of Alpha Vantage requests made today | Two files in your project folder: `portfolio-lab.html` and `portfolio-lab-data.json` |
+| Claude Code's page | What you hold now, if you enter it under Compare | Nowhere: it's cleared when you close the page |
+| Any version | A spreadsheet export, if you make one | A CSV file saved on your own device, or text you copy |
 | Claude Code | Your Alpha Vantage API key, if you save it in the plugin's settings | Claude Code's secure storage on your computer, such as the Keychain on a Mac |
 | Run without Claude | Your tickers and their prices | The same two files, wherever you choose |
 
