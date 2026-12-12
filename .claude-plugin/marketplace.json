@@ -8,7 +8,7 @@
     {
       "name": "arkblue-portfolio-lab",
       "source": "./",
-      "description": "Builds you a personal portfolio app inside Claude using NVIDIA's Mean-CVaR method and your own Alpha Vantage key, as a live app in the Claude app or a page with saved prices in Claude Code."
+      "description": "Builds you a personal portfolio app inside Claude using the Mean-CVaR method from NVIDIA's portfolio optimization developer example and your own Alpha Vantage key, as a live app in the Claude app or a page with saved prices in Claude Code."
     }
   ]
 }
