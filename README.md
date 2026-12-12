@@ -263,8 +263,6 @@ Questions, ideas and setups are welcome in [Discussions](https://github.com/Andr
 
 Found a bug? Open an [issue](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/issues/new/choose). Found a security problem? Report it privately, as [SECURITY.md](SECURITY.md) explains.
 
-## Roadmap
-
 ## Contributing
 
 Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the project layout and how to run the tests, which GitHub also runs on every pull request.
