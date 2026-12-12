@@ -265,15 +265,6 @@ Found a bug? Open an [issue](https://github.com/AndrewARKBLUE/arkblue-portfolio-
 
 ## Roadmap
 
-Ideas being considered for future versions. Comment on them, or suggest your own, in [Ideas](https://github.com/AndrewARKBLUE/arkblue-portfolio-lab/discussions/categories/ideas).
-
-- [ ] Show which ticker limits the shared history
-- [x] A counter of the free Alpha Vantage requests used today (added in 1.2.0)
-- [x] Compare the optimized mix with what you hold now (added in 1.2.0)
-- [ ] Convert prices of non-US tickers to dollars
-- [ ] An inflation-adjusted view of results
-- [x] Export results to a spreadsheet (added in 1.2.0)
-
 ## Contributing
 
 Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the project layout and how to run the tests, which GitHub also runs on every pull request.
