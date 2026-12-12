@@ -140,8 +140,42 @@ def main():
         def no_certs(params):
             calls.append(dict(params))
             raise L.urllib.error.URLError(L.ssl.SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate'))
-        code, out = run(['--out', str(Path(tmp) / 'certs.html')], no_certs)
-        check('missing Python certificates: stops after one try with the Mac fix', code == 3 and len(calls) == 1 and 'Install Certificates.command' in out, out)
+        real_platform = sys.platform
+        try:
+            for plat, want, label in (('darwin', 'Install Certificates.command', 'Mac'),
+                                      ('win32', 'Windows certificate store', 'Windows'),
+                                      ('linux', 'update Python', 'Linux')):
+                sys.platform = plat
+                code, out = run(['--out', str(Path(tmp) / 'certs.html')], no_certs)
+                check(f'certificate problem on {label}: stops after one try with the fix for {label}',
+                      code == 3 and len(calls) == 1 and want in out and 'pip install --user certifi' in out, out)
+        finally:
+            sys.platform = real_platform
+
+        class FakeContext:
+            def __init__(self):
+                self.loaded = []
+
+            def load_verify_locations(self, path):
+                self.loaded.append(path)
+        real_create, real_certifi = L.ssl.create_default_context, sys.modules.get('certifi')
+        try:
+            L.ssl.create_default_context = FakeContext
+            fake = type(sys)('certifi')
+            fake.where = lambda: '/certifi/cacert.pem'
+            sys.modules['certifi'] = fake
+            ctx = L.ssl_context()
+            check("certifi installed: its certificate list is added to the system's", ctx.loaded == ['/certifi/cacert.pem'], ctx.loaded)
+            sys.modules['certifi'] = None   # makes "import certifi" fail, as when it isn't installed
+            ctx = L.ssl_context()
+            check('certifi not installed: the system certificates are used alone', ctx.loaded == [], ctx.loaded)
+        finally:
+            L.ssl.create_default_context = real_create
+            if real_certifi is None:
+                sys.modules.pop('certifi', None)
+            else:
+                sys.modules['certifi'] = real_certifi
+        check('the connection to Alpha Vantage uses that certificate list', 'context=self.ctx' in Path(L.__file__).read_text())
 
         code, out = run(['--out', str(Path(tmp) / 'x.html'), '--tickers', 'AAPL,<script>'], server())
         check('tickers are validated', code not in (0, None) and 'is not a ticker' in str(out) + str(code))

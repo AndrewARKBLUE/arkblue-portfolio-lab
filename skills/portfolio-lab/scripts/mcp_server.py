@@ -9,7 +9,7 @@ server; it never appears in the chat, in a command or in a tool result.
 Tools:
   build_page  build or refresh portfolio-lab.html with real prices saved inside it
   status      whether a key is available, and what the saved prices cover
-Python 3.8+ standard library only.
+Python 3.8+ standard library only (certifi's certificate list is used too if it's installed).
 """
 import contextlib, io, json, os, sys
 from pathlib import Path
@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_offline_page as loader  # noqa: E402
 
-SERVER = {'name': 'portfolio-lab', 'version': '1.0.0'}
+SERVER = {'name': 'portfolio-lab', 'version': '1.1.1'}
 VERSIONS = ('2025-06-18', '2025-03-26', '2024-11-05')
 
 TOOLS = [

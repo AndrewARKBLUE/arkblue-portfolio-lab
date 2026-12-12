@@ -67,7 +67,12 @@ Later, ask **Refresh Portfolio Lab** after a month ends, or **Add VOO to Portfol
 
 The tool needs Python 3.8 or later, run as `python3`, and uses only Python's standard library. The page with saved prices does all the app's math and every setting, and cash earns the Treasury bill rate. It can't download prices or look up tickers itself, and settings reset when you reopen it.
 
-**If the tool can't start**, which happens when `python3` isn't available (some Windows setups), you can build the same page yourself from a terminal. The README's "Run it without Claude" section has the steps; the page builder asks for your key with hidden typing.
+**On Windows**, two things can come up the first time:
+
+- **`python3` isn't found, or Windows says Python was not found.** Windows doesn't come with Python. Type `python3` in PowerShell: if Python isn't installed, Windows opens its Microsoft Store page. Install it, open a new terminal, check that `python3 --version` shows a version, then restart Claude Code.
+- **"Python couldn't check the security certificate of Alpha Vantage's server."** Python on Windows trusts only the certificates already in the Windows certificate store, which can miss the one Alpha Vantage's server needs. Run `python3 -m pip install --user certifi` once, then restart Claude Code. Portfolio Lab then uses certifi's list of trusted certificates too. The README's "On Windows" section has another fix for people who'd rather not install certifi.
+
+**If the tool still can't start** because `python3` isn't available, you can build the same page yourself from a terminal. The README's "Run it without Claude" section has the steps; the page builder asks for your key with hidden typing.
 
 Without a key or without Python, Claude saves the basic version instead: the same page with no prices in it. Paste monthly prices from a spreadsheet under **Prices and method** (a date column, then one column per ticker) and every chart works. It can't download prices, look up tickers, earn a Treasury rate on cash or keep anything after you close it.
 

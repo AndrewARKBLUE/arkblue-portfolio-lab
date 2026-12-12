@@ -2,6 +2,14 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-11
+
+Fixes found while testing the Claude Code version on Windows.
+
+- The page builder now uses certifi's list of trusted certificates too, when certifi is installed. Python on Windows trusts only the certificates already in the Windows certificate store, which can miss the one Alpha Vantage's MCP server needs
+- A certificate error now explains the fix for the system it happens on: Windows, Mac or Linux
+- README, setup guide and skill: a new "On Windows" section covering how to install Python from the Microsoft Store and how to fix the certificate error, including the `SSL_CERT_FILE` setting as an alternative
+
 ## [1.1.0] - 2026-12-10
 
 Changes made before submitting to Anthropic's plugin directory.

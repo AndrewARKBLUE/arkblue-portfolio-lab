@@ -101,9 +101,30 @@ The plugin includes a small built-in tool. It gets monthly prices and 3-month Tr
 3. **Say "Set up Portfolio Lab."** The tool writes `portfolio-lab.html` and `portfolio-lab-data.json` (the saved prices) to your project folder, using about 11 Alpha Vantage requests the first time. Open the page in your browser; Claude can open it for you.
 4. **Keep it current:** say "Refresh Portfolio Lab" after a month ends, or "Add TSLA to Portfolio Lab". Only new months and new tickers are downloaded.
 
-The tool needs Python 3.8 or later, run as `python3`, and uses only Python's standard library, so there is nothing to install.
+The tool needs Python 3.8 or later, run as `python3`, and uses only Python's standard library, so there is nothing else to install.
 
-If the tool can't start, which happens when `python3` isn't available (some Windows setups), you can build the same page yourself; see [Run it without Claude](#run-it-without-claude).
+#### On Windows
+
+Two things can come up the first time on Windows:
+
+- **`python3` isn't found, or Windows says Python was not found.** Windows doesn't come with Python. Type `python3` in PowerShell: if Python isn't installed, Windows opens its Microsoft Store page. Install it, open a new terminal, check that `python3 --version` shows a version, then restart Claude Code.
+- **"Python couldn't check the security certificate of Alpha Vantage's server."** Python on Windows trusts only the certificates already in the Windows certificate store, and that can miss the one Alpha Vantage's server needs. Run this once, then restart Claude Code:
+
+  ```powershell
+  python3 -m pip install --user certifi
+  ```
+
+  Portfolio Lab then uses certifi's list of trusted certificates, the same list browsers and Git use, along with Windows' own. If you'd rather not install it and you have Git for Windows, you can instead point Python at Git's certificate list. Add this to the `env` section of `~/.claude/settings.json`, keeping anything already in the file, then restart Claude Code. It applies to every Python program Claude Code starts, not only Portfolio Lab.
+
+  ```json
+  {
+    "env": {
+      "SSL_CERT_FILE": "C:\\Program Files\\Git\\mingw64\\etc\\ssl\\certs\\ca-bundle.crt"
+    }
+  }
+  ```
+
+If `python3` still isn't available, you can build the same page yourself; see [Run it without Claude](#run-it-without-claude).
 
 ### Basic version
 
@@ -145,7 +166,7 @@ You can also build the page yourself from a terminal, with no Claude at all. It'
 
 4. **Open `portfolio-lab.html`** from your desktop in your browser.
 
-**If it says Python couldn't check Alpha Vantage's security certificate:** your Python's certificates aren't installed yet. This is common with Python from python.org on a Mac. Open the Python folder in Applications, double-click **Install Certificates.command**, then run the command again.
+**If it says Python couldn't check the security certificate of Alpha Vantage's server:** on a Mac with Python from python.org, open the Python folder in Applications and double-click **Install Certificates.command**. On Windows, run `py -m pip install --user certifi` (or `python -m pip install --user certifi`); the page builder uses certifi's list of trusted certificates when it's installed. Then run the command again.
 
 The example uses 3 of your 25 free daily requests: one per ticker, plus one for Treasury bill rates. Leave out `--tickers` to start with the 10 default tickers.
 
@@ -181,7 +202,7 @@ The full [privacy policy](PRIVACY.md) explains what is collected, how it's used 
 - **What it stores:** settings, monthly prices, Treasury rates, saved runs and the last price-loading error stay in your artifact's own storage in your Claude account. Dollar amounts you type stay there too. In Claude Code, prices are saved in `portfolio-lab.html` and `portfolio-lab-data.json` in your folder.
 - **Your key:** in the Claude app the connector holds it. In Claude Code it's saved in the plugin's masked setting, in your system's secure storage. When you run the page builder yourself, you type it at a hidden prompt. It's sent only to Alpha Vantage, never printed or saved by Portfolio Lab, and never appears in the chat.
 - **What the page loads:** nothing from other websites. The optimizer library (javascript-lp-solver 0.4.24) is stored inside the page, and the text uses fonts already on your device. The only requests that leave the page are the Alpha Vantage calls above, made through your connector.
-- **What the plugin runs:** in the Claude app, the skill reads the bundled HTML file, sets the name of your Alpha Vantage connector in it, publishes it as an artifact and declares the page's permissions: its storage, your Alpha Vantage connector (three price tools), and the desktop-app install button. It runs no commands there. In Claude Code, the plugin's built-in tool (`skills/portfolio-lab/scripts/mcp_server.py`, a local MCP server) runs the page builder `build_offline_page.py`, which writes two files to your project folder. Its only network destination is `mcp.alphavantage.co`, declared in the plugin's manifest. Nothing installs any packages.
+- **What the plugin runs:** in the Claude app, the skill reads the bundled HTML file, sets the name of your Alpha Vantage connector in it, publishes it as an artifact and declares the page's permissions: its storage, your Alpha Vantage connector (three price tools), and the desktop-app install button. It runs no commands there. In Claude Code, the plugin's built-in tool (`skills/portfolio-lab/scripts/mcp_server.py`, a local MCP server) runs the page builder `build_offline_page.py`, which writes two files to your project folder. Its only network destination is `mcp.alphavantage.co`, declared in the plugin's manifest. The plugin never installs anything. If you install certifi yourself to fix a certificate error on Windows, the page builder uses its list of trusted certificates too.
 
 ## Limits
 
@@ -214,7 +235,7 @@ Only as the [basic version](#basic-version): it works with monthly prices you pa
 No. In the Claude app you enter the key when you connect Alpha Vantage, and the connector keeps it. In Claude Code you save it in a masked box in the plugin's settings, and Claude Code hands it straight to the plugin's built-in tool, which sends it only to Alpha Vantage. Claude never sees it, and it never appears in the chat.
 
 **Does it work in Claude Code?**
-Yes. There Claude saves real prices inside a page you open in your browser, and refreshes them when you ask. See [Use it in Claude Code](#use-it-in-claude-code) for what that version can and can't do.
+Yes, on Mac, Linux and Windows. There Claude saves real prices inside a page you open in your browser, and refreshes them when you ask. See [Use it in Claude Code](#use-it-in-claude-code) for what that version can and can't do. On Windows you need Python from the Microsoft Store, and some computers need a one-time certificate fix; see [On Windows](#on-windows).
 
 **Is this investment advice?**
 No. See the disclaimer below.

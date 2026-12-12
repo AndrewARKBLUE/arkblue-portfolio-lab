@@ -10,7 +10,8 @@ download months and tickers that are new.
 
 The key comes from Portfolio Lab's built-in Claude Code tool (which gets it from the plugin's masked
 setting) or, when you run this file yourself, from a hidden prompt. It is sent only to Alpha Vantage,
-and never printed or saved. Python 3.8+ standard library only; nothing to install.
+and never printed or saved. Python 3.8+ standard library only; nothing to install. If certifi is
+installed, its list of trusted certificates is used too (see cert_help for when that matters).
 
 Usage:
   python3 build_offline_page.py                         # default tickers, ./portfolio-lab.html
@@ -31,10 +32,37 @@ PAUSE = 1.3          # the free plan allows about 1 request per second
 MAX_TICKERS = 20
 
 
-CERT_HELP = ("Python couldn't check Alpha Vantage's security certificate, so nothing was downloaded. "
-             "This usually means Python's certificates aren't installed yet. On a Mac with Python from python.org: "
-             "open the Python folder in Applications, double-click Install Certificates.command, then run this again. "
-             "Elsewhere, update Python, or ask whoever manages the computer about its certificates.")
+def cert_help():
+    """What to do when Python can't check the certificate of Alpha Vantage's server, for this system."""
+    head = "Python couldn't check the security certificate of Alpha Vantage's server, so nothing was downloaded. "
+    certifi = ("run this in a terminal: python3 -m pip install --user certifi (use py -m in place of python3 -m "
+               "if that's how you run Python). Portfolio Lab then uses certifi's list of trusted certificates too. "
+               "Then try again; in Claude Code, restart Claude Code first.")
+    if sys.platform == 'win32':
+        return (head + "On Windows this is common: Python trusts only the certificates already in the Windows "
+                "certificate store, and that can miss the one this server needs. To fix it, " + certifi)
+    if sys.platform == 'darwin':
+        return (head + "This usually means Python's certificates aren't installed yet. With Python from python.org: "
+                "open the Python folder in Applications, double-click Install Certificates.command, then try again. "
+                "Or " + certifi)
+    return head + "To fix it, update Python's certificates, or " + certifi
+
+
+def ssl_context():
+    """The system's trusted certificates, plus certifi's list when it's installed.
+
+    Python on Windows reads only the certificates already in the Windows store, which can miss the one
+    that mcp.alphavantage.co needs; certifi carries the same list browsers and Git use. SSL_CERT_FILE,
+    if the user set it, still applies, since the default context reads it."""
+    ctx = ssl.create_default_context()
+    try:
+        import importlib
+        importlib.invalidate_caches()
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    except Exception:
+        pass
+    return ctx
 
 
 class Stop(Exception):
@@ -98,6 +126,7 @@ class Session:
 
     def __init__(self, key):
         self.key, self.sid, self.version, self.n = key, None, PROTOCOL, 0
+        self.ctx = ssl_context()
 
     def _post(self, msg):
         url = MCP_URL + '?' + urllib.parse.urlencode({'apikey': self.key})
@@ -106,7 +135,7 @@ class Session:
         if self.sid:
             headers['Mcp-Session-Id'] = self.sid
         req = urllib.request.Request(url, data=json.dumps(msg).encode(), headers=headers, method='POST')
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=60, context=self.ctx) as r:
             self.sid = r.headers.get('Mcp-Session-Id') or self.sid
             return r.read().decode('utf-8', 'replace'), r.headers.get('Content-Type', '')
 
@@ -122,7 +151,7 @@ class Session:
 
     def start(self):
         r = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {},
-                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.1.0'}})
+                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.1.1'}})
         self.version = r.get('protocolVersion') or PROTOCOL
         self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 
@@ -192,7 +221,7 @@ def call(params, key):
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         reason = getattr(e, 'reason', e)
         if isinstance(reason, ssl.SSLCertVerificationError) or 'CERTIFICATE_VERIFY_FAILED' in str(reason):
-            raise Stop(CERT_HELP) from None
+            raise Stop(cert_help()) from None
         raise Stop(f'Could not reach Alpha Vantage ({str(reason).replace(key, "***")}). Check the internet connection.') from None
     except ValueError:
         raise Skip('unexpected reply from Alpha Vantage') from None
