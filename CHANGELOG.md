@@ -5,6 +5,7 @@ All notable changes to Portfolio Lab are listed here. Versions follow [Semantic 
 ## [1.1.2] - 2026-12-11
 
 - The plugin's description now says it uses the Mean-CVaR method from NVIDIA's portfolio optimization developer example, so it doesn't read as if NVIDIA made the plugin
+- The app's header line says the same
 
 ## [1.1.1] - 2026-12-11
 
