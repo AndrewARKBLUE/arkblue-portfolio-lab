@@ -76,7 +76,11 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 #hout h3{margin-top:26px}td.up{color:var(--ink)}
 .decbox{margin-top:24px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--bg);max-width:980px}.decbox h3{margin-top:0}
 .decbox select{width:auto}
-.decbox .chk{display:inline-flex;align-items:center;gap:8px;font-weight:400;margin:0;min-height:40px}.decbox .chk input{width:18px;height:18px;margin:0}
+.chk{display:inline-flex;align-items:center;gap:8px;font-weight:400;margin:0;min-height:40px}.chk input{width:18px;height:18px;margin:0}
+.drift{margin:14px 0 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--or);border-radius:8px;background:var(--bg);max-width:980px;font-size:14px}
+#impfile{max-width:100%}#impfile::file-selector-button{min-height:40px;padding:0 14px;margin-right:10px;border-radius:10px;border:1.5px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+#stt small{display:block;font-size:13px;color:var(--mute)}#impout table{margin-top:10px;max-width:640px}#impout p{margin:10px 0 0}
+.goalbox{margin:4px 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.goalbox h3{margin:0;font-size:17px}.goalbox .pfigs{margin:16px 0 10px}.goalbox .pfigs b{font-size:clamp(22px,2.4vw,30px)}.goalbox .note{margin:0}
 .since{margin-top:22px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.since h3{margin:0 0 4px;font-size:17px}.since table{margin-top:8px}.since .note{margin:8px 0 0}
 [hidden]{display:none!important}
 #ask .sug{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}#ask .sug button{min-height:40px;padding:4px 14px;border-radius:20px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;text-align:left}
@@ -141,10 +145,20 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 <section class="band" id="cmp" style="background:var(--soft)"><div class="wrap">
   <h2>Compare with what you hold now</h2>
   <p class="lead">Type in what you hold today in any of your tickers. Portfolio Lab measures it on the same past months as the optimized mix, so you can see the two side by side.</p>
-  <div class="row" style="margin-top:16px"><label for="hunit" style="font-weight:600">Enter as</label><select id="hunit"><option value="usd">Dollars</option><option value="pct">Percent</option></select><button class="btn" id="hclear" type="button">Clear</button></div>
+  <div class="row" style="margin-top:16px"><label for="hunit" style="font-weight:600">Enter as</label><select id="hunit"><option value="usd">Dollars</option><option value="pct">Percent</option></select><button class="btn" id="hclear" type="button">Clear</button><button class="btn" id="impopen" type="button" aria-expanded="false" aria-controls="imp">Import from your brokerage</button></div>
+  <div class="decbox" id="imp" hidden>
+    <h3>Import your holdings</h3>
+    <p class="note" style="margin:0 0 12px">Download a positions file (CSV) from Fidelity, Schwab, Vanguard or another brokerage, then choose it here or paste its contents. Any sheet with a Symbol or Ticker column and a value column works, and so do lines like “VTI 12000”. It's read on this device, and only the symbols and dollar values are kept, the same way as what you type. Account numbers and names are never kept.</p>
+    <input type="file" id="impfile" accept=".csv,.tsv,.txt,text/csv,text/plain" aria-label="Positions file from your brokerage">
+    <textarea id="imptext" rows="4" style="width:100%;margin-top:10px" placeholder="Or paste the file's contents here" aria-label="Positions to paste" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="impread" type="button">Read it</button><button class="btn" id="impcancel" type="button">Cancel</button></div>
+    <div id="impout" role="status"></div>
+  </div>
   <div class="hgrid" id="hgrid"></div>
   <p class="note" id="hnote" style="margin-top:12px"></p>
   <p class="note" id="hpriv"></p>
+  <div class="row" style="margin-top:12px"><label for="driftsel" style="margin:0;font-weight:600">Drift alert</label><select id="driftsel" style="width:auto"><option value="0">Off</option><option value="3">3 points</option><option value="5">5 points</option><option value="10">10 points</option></select></div>
+  <p class="drift" id="drift" role="status" hidden></p>
   <div class="decbox" id="dec">
     <h3>Test a decision</h3>
     <p class="note" style="margin:0 0 12px">Try a move before you make it. It's applied to what you hold above and measured the same way, next to the optimized mix.</p>
@@ -180,8 +194,12 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 <section class="band"><div class="wrap">
   <h2 id="projh">What could happen</h2>
   <p class="lead">Your mix is replayed 2,000 times through the same past months it learned from, shuffled in 12-month chunks so crashes and rallies stay together. You get a range of outcomes, not a promise.</p>
-  <div class="row" style="margin-top:16px"><label for="hz" style="font-weight:600">Years ahead</label><select id="hz"><option value="1">1 year</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option><option value="20">20 years</option></select></div>
+  <div class="row" style="margin-top:16px"><label for="hz" style="font-weight:600">Years ahead</label><select id="hz"><option value="1">1 year</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option><option value="20">20 years</option></select>
+    <label for="goal" style="font-weight:600;margin:0 0 0 10px">Goal</label><div class="dol" style="width:170px"><span>$</span><input id="goal" type="text" inputmode="decimal" autocomplete="off" placeholder="Optional"></div>
+    <label class="chk" style="margin-left:10px"><input type="checkbox" id="real"> In today's dollars</label>
+    <span class="row" id="inflw" hidden><label for="infl" style="margin:0">Inflation a year</label><div class="dol suf" style="width:104px"><span>%</span><input id="infl" type="text" inputmode="decimal" autocomplete="off"></div></span></div>
   <div class="pfigs" id="pfigs"></div>
+  <div class="goalbox" id="goalbox" hidden><h3 id="goalh"></h3><div class="pfigs" id="goalfigs"></div><p class="note" id="goalnote"></p></div>
   <div class="key"><span><i style="background:var(--or)"></i>Middle outcome</span><span><i style="background:var(--or);opacity:.45;height:10px"></i>Middle half of replays</span><span><i style="background:var(--or);opacity:.2;height:10px"></i>8 in 10 replays</span><span><i style="background:var(--ink);height:2px"></i>What you put in</span></div>
   <div class="fig" style="margin-top:8px"><svg id="proj" role="img" aria-label="Range of possible portfolio values over time"></svg></div>
   <p class="note" id="projnote" style="max-width:75ch"></p>
@@ -204,6 +222,13 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
   <div class="scroll"><table id="btt" class="stack" style="margin-top:14px"></table></div>
 </div></section>
 
+
+<section class="band" id="stress" style="background:var(--soft)" hidden><div class="wrap">
+  <h2>Stress tests</h2>
+  <p class="lead">How today's weights would have come through three hard stretches, held the whole way and rebalanced every month.</p>
+  <div class="scroll"><table id="stt" class="stack" style="margin-top:14px"></table></div>
+  <p class="note" id="stnote" style="max-width:75ch"></p>
+</div></section>
 
 <section class="band"><div class="wrap">
   <h2>Saved runs</h2>
@@ -235,7 +260,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 <script>
 /* Portfolio Lab helpers: plain functions with no page access, so tests can run them on their own.
    The request counter's day, the mix you hold now, testing a decision, adding money without selling, the cost of a move,
-   doubting past winners, what changed since last month, and the spreadsheet export. */
+   doubting past winners, what changed since last month, importing holdings from a brokerage file, stress tests,
+   goals, today's dollars, drift, and the spreadsheet export. */
 window.PLH=(()=>{
   const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   /* requests counted on a given day; a record from another day counts as none */
@@ -295,6 +321,8 @@ window.PLH=(()=>{
     rows.push([]);
     if(m.bt){rows.push(['Walk-forward test: $10,000 from '+m.bt.from]);rows.push(['Strategy','Ended at (dollars)','Per year','Worst month','Deepest drop']);
       for(const r of m.bt.rows)rows.push([r.name,D(r.end),P(r.cagr),P(r.worst),P(r.dd)]);rows.push([])}
+    if(m.stress){rows.push(['Stress tests (today\'s weights held through each period, rebalanced monthly)']);rows.push(['Period',...m.stress.cols.flatMap(c=>[c,c+', lowest point'])]);
+      for(const r of m.stress.rows)rows.push([r.name,...r.cells.flatMap(c=>c?[P(c.ret),P(c.low)]:['no prices then',''])]);rows.push([])}
     if(m.proj){rows.push([m.proj.title]);rows.push(['Outcome','Value (dollars)']);for(const r of m.proj.rows)rows.push([r.name,r.pct?P(r.value):D(r.value)]);rows.push([])}
     while(rows.length&&!rows.at(-1).length)rows.pop();
     return rows;
@@ -352,7 +380,83 @@ window.PLH=(()=>{
       if(JSON.stringify(v(ps,k))!==JSON.stringify(v(cs,k)))settings.push({key:k,name,then:v(ps,k),now:v(cs,k)});
     return{from:prev.month||null,to:cur.month||null,rows,figures,settings};
   }
-  return{day,usedOn,holdWeights,applyDecision,newMoneyPlan,offMix,applyCost,monthDiff,pullToAverage,toCSV,toTSV,exportRows,LIMIT:25};
+  /* ---- import holdings from a brokerage positions file (or pasted lines). Read on the device; nothing is sent anywhere. */
+  function csvRows(text){
+    text=String(text||'').replace(/^﻿/,'').replace(/\r\n?/g,'\n');
+    const delim=(text.match(/\t/g)||[]).length>(text.match(/,/g)||[]).length?'\t':',',rows=[];let row=[],cell='',q=false;
+    for(let i=0;i<text.length;i++){const c=text[i];
+      if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+      else if(c==='"'&&cell.trim()==='')q=true;
+      else if(c===delim){row.push(cell);cell=''}
+      else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell=''}
+      else cell+=c}
+    row.push(cell);rows.push(row);return rows.map(r=>r.map(x=>x.trim()));
+  }
+  const parseMoney=v=>{let t=String(v==null?'':v).trim();if(!t||/^(-+|n\/?a)$/i.test(t))return NaN;const neg=/^\(.*\)$/.test(t)||/^[-−]|^\$\s*[-−]/.test(t);t=t.replace(/[^0-9.]/g,'');if(!t||t==='.')return NaN;const n=Number(t);return isFinite(n)?(neg?-n:n):NaN};
+  /* money market and cash sweep funds the big brokerages use, counted as cash */
+  const CASHSYMS=new Set(['SPAXX','FDRXX','FZFXX','SPRXX','FCASH','CORE','VMFXX','VMRXX','VUSXX','SWVXX','SNVXX','SNOXX','SNSXX','SWGXX']);
+  const SYMOK=/^[A-Z0-9][A-Z0-9.\-]{0,14}$/;
+  function parseHoldings(text){
+    const fail={error:"Couldn't find holdings in that. It needs a Symbol (or Ticker) column and a value column, or lines like VTI 12000."};
+    if(typeof text!=='string'||!text.trim())return{error:'Choose a file or paste your positions first.'};
+    const rows=csvRows(text),hold={},skipped=[];let cash=0,source='',found=false;
+    const norm=x=>String(x).toLowerCase().replace(/[^a-z]+/g,' ').trim(),add=(sym,v)=>{hold[sym]=Math.round(((hold[sym]||0)+v)*100)/100;found=true};
+    const header=r=>{const n=r.map(norm);if(n.some(x=>/\b(trade date|settlement|transaction|run date|action)\b/.test(x)))return null;
+      const sym=n.findIndex(x=>/^(symbol|ticker|ticker symbol)$/.test(x));if(sym<0)return null;
+      const pick=res=>{for(const re of res){const i=n.findIndex(x=>re.test(x));if(i>=0)return i}return-1};
+      const val=pick([/^current value$/,/^mkt val\b|^market value\b/,/^total value$/,/^value$/,/^(current )?balance$/]),qty=pick([/^(quantity|qty|shares)\b/]),price=pick([/^(last price|price|share price)$/]),desc=pick([/^(description|investment name|name|security)\b/]);
+      if(val<0&&(qty<0||price<0))return null;
+      const src=n.includes('current value')&&n.includes('account name')?'Fidelity':val>=0&&/^mkt val|^market value/.test(n[val])?'Schwab':n.includes('investment name')&&n.includes('total value')?'Vanguard':'';
+      return{sym,val,qty,price,desc,src}};
+    let H=null;
+    for(const r of rows){
+      if(r.every(x=>x==='')){H=null;continue}
+      const h=header(r);if(h){H=h;if(!source)source=h.src;continue}
+      if(!H)continue;
+      const raw=r[H.sym]||'',desc=H.desc>=0?r[H.desc]||'':'',label=(raw||desc).slice(0,40);
+      if(/^(account total|grand total|totals?)\b/i.test(raw)||(!raw&&/\btotals?\b/i.test(desc))||(!raw&&!desc))continue;
+      let v=H.val>=0?parseMoney(r[H.val]):NaN;if(!isFinite(v)&&H.qty>=0&&H.price>=0)v=parseMoney(r[H.qty])*parseMoney(r[H.price]);
+      if(/^pending activity/i.test(raw)){skipped.push({label:'Pending activity',reason:'not a holding'});continue}
+      const up=raw.toUpperCase().replace(/\*+$/,'').trim();
+      const isCash=/\*+$/.test(raw)||CASHSYMS.has(up)||/^cash\b|cash (&|and) cash/i.test(raw)||/money market|cash reserves|\bsweep\b|^cash\b/i.test(desc);
+      if(isCash){if(v>0){cash=Math.round((cash+v)*100)/100;found=true}else if(isFinite(v)&&v<0)skipped.push({label,reason:'a negative cash balance'});continue}
+      const sym=up.replace(/^([A-Z]{1,5})[ \/]([A-Z])$/,'$1-$2');
+      if(!SYMOK.test(sym)||!/[A-Z]/.test(sym)){skipped.push({label,reason:'not a stock or fund symbol'});continue}
+      if(/^[0-9A-Z]{9}$/.test(sym)&&(sym.match(/[0-9]/g)||[]).length>=3){skipped.push({label,reason:'looks like a bond or CD'});continue}
+      if(!isFinite(v)||v===0){skipped.push({label,reason:'no value given'});continue}
+      if(v<0){skipped.push({label,reason:'a negative value (sold short or owed)'});continue}
+      add(sym,v)}
+    if(!found){ /* plain lines: "VTI 12000", "VTI, $12,000.50", "Cash 500" */
+      const lines=text.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim()).filter(Boolean);let hit=0;
+      for(const l of lines){const m=l.match(/^([A-Za-z][A-Za-z0-9.\-\/]{0,14})\s*[,;:\t ]\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)$/);if(!m)continue;const v=parseMoney(m[2]),sym=m[1].toUpperCase().replace(/^([A-Z]{1,5})\/([A-Z])$/,'$1-$2');if(!(v>0))continue;hit++;
+        if(sym==='CASH'||CASHSYMS.has(sym))cash=Math.round((cash+v)*100)/100;else if(SYMOK.test(sym))hold[sym]=Math.round(((hold[sym]||0)+v)*100)/100}
+      if(!hit||hit*2<lines.length)return fail;found=true;source=''}
+    const count=Object.keys(hold).length;if(!count&&!(cash>0))return fail;
+    const total=Math.round((Object.values(hold).reduce((a,b)=>a+b,0)+cash)*100)/100;
+    return{source,holdings:hold,cash,total,count,skipped};
+  }
+  /* ---- stress test: a mix's return over a run of months, and its lowest point along the way (month-end values) */
+  function stressStats(rets){if(!Array.isArray(rets)||!rets.length)return null;let v=1,pk=1,low=0;for(const r of rets){v*=1+r;pk=Math.max(pk,v);low=Math.min(low,v/pk-1)}return{ret:v-1,low,months:rets.length}}
+  /* ---- today's dollars: a simulation's results divided by assumed inflation (percent a year). 0 or less returns it unchanged. */
+  function todaysDollars(sim,amt,mo,infl){
+    infl=Number(infl);if(!sim||!(infl>0))return sim;const d=Math.pow(1+infl/100,1/12),T=sim.band.length-1;let D=1,ann=0;
+    const band=sim.band.map((b,t)=>{if(t>0){D*=d;ann+=1/D}return{t:b.t,p10:b.p10/D,p25:b.p25/D,p50:b.p50/D,p75:b.p75/D,p90:b.p90/D,put:amt+mo*ann}});
+    const put=band[T].put,fin=Float64Array.from(sim.fin,x=>x/D);let below=0;for(const x of fin)if(x<put)below++;
+    return{band,put,p10:sim.p10/D,p50:sim.p50/D,p90:sim.p90/D,below:below/fin.length,fin,real:true,infl,deflator:D};
+  }
+  /* ---- goal: the share of replays ending at or above a target, and the monthly amount that reaches it in a share p of them.
+     Each replay ends at amt*G + monthly*A (G: growth of the starting amount; A: growth of $1 added every month). */
+  const goalChance=(fin,target)=>{let n=0;for(const x of fin)if(x>=target)n++;return n/fin.length};
+  function monthlyFor(G,A,amt,target,p){
+    const n=G.length,need=new Float64Array(n);for(let i=0;i<n;i++)need[i]=Math.max(0,(target-amt*G[i])/A[i]);
+    need.sort();return need[Math.min(n-1,Math.max(0,Math.ceil(p*n)-1))];
+  }
+  /* ---- drift: holdings whose share differs from the optimized mix by pts points or more (from the rounded shares shown) */
+  function drift(rows,pts){
+    pts=Number(pts);if(!(pts>0)||!Array.isArray(rows))return[];const r1=x=>Math.round((Number(x)||0)*1000)/10;
+    return rows.map(r=>({name:r.name,diff:Math.round((r1(r.hold)-r1(r.opt))*10)/10})).filter(x=>Math.abs(x.diff)>=pts-1e-9).sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff)||String(a.name).localeCompare(String(b.name)));
+  }
+  return{day,usedOn,holdWeights,applyDecision,newMoneyPlan,offMix,applyCost,monthDiff,pullToAverage,parseHoldings,stressStats,todaysDollars,goalChance,monthlyFor,drift,toCSV,toTSV,exportRows,LIMIT:25};
 })();
 </script>
 <script>
@@ -362,7 +466,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const AV='Alpha Vantage MCP Server';
 const DEF=['SPY','QQQ','VNQ','TLT','GLD','AAPL','MSFT','NVDA','JPM','XOM'];
-const st={tickers:DEF.slice(),risk:50,wmax:30,cash:0,years:10,scen:'kde',shrink:0,fee:0,amount:10000,monthly:0,horizon:10};
+const st={tickers:DEF.slice(),risk:50,wmax:30,cash:0,years:10,scen:'kde',shrink:0,fee:0,amount:10000,monthly:0,horizon:10,goal:0,real:false,infl:2.5};
+/* assumed inflation, percent a year, used when outcomes are shown in today's dollars */
+const inflOf=c=>{const v=Number(c&&c.infl);return isFinite(v)&&v>0?Math.min(10,Math.round(v*100)/100):0};
 /* yearly account fee in percent (an advisor's or platform's fee on the whole account), 0 to 5 */
 const feeOf=c=>{const v=Number(c&&c.fee);return isFinite(v)&&v>0?Math.min(5,Math.round(v*100)/100):0};
 const kOf=c=>{const v=Number(c&&c.shrink);return isFinite(v)?Math.min(100,Math.max(0,Math.round(v)))/100:0};   /* doubt past winners, 0 to 1 */
@@ -372,8 +478,9 @@ let db=null,mcp=null,offline=null,last=null,runs=[],saveT=0,calcT=0,busy=false;
 let uid=null,dls=null,hold={},holdUnit='usd',holdT=0,holdSaveT=0,holdKey='';
 const priv=k=>'data/users/'+uid+'/'+k;
 const usage={day:'',n:0};let usageW=Promise.resolve();
+let holdAt=0,driftPts=5,impRes=null;   /* when the holdings were last changed; the drift alert's threshold in points (0 = off); a file read but not applied yet */
 let dec=null,decSync=false;   /* the decision being tested: {kind,amount,from,to}; decSync puts a saved one back once the lists are filled */
-const APPV='1.4.0';
+const APPV='1.5.0';
 let smp=null,smpState='pending',smpTools=false,smpOff='',askMsgs=[],askCtl=null,askStopped=false,resT=0,resW=Promise.resolve(),resLast='';
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const curMon=()=>ym(new Date()),prevMon=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ym(d)};
@@ -613,7 +720,7 @@ function render(){
     +(L.shrink?` Expected returns were pulled ${Math.round(L.shrink*100)}% of the way toward the average of your tickers first.`:'')
     +(L.fee?` Figures are after your ${fmtIn(L.fee)}% yearly account fee.`:'');
   $('#bump').textContent=L.bumped?`With ${L.syms.length} tickers, each one needs room for at least ${Math.round(L.wmax*100)}%, so the limit was raised to that.`:'';
-  drawFront();drawBt();renderBtTable();renderProj();renderHoldInputs();renderCompare();renderAskSug();renderSince();
+  drawFront();drawBt();renderBtTable();renderProj();renderHoldInputs();renderCompare();renderStress();renderAskSug();renderSince();
 }
 /* what could happen: block bootstrap of the same months */
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -623,21 +730,42 @@ function simulate(rets,months,amt,mo,paths=2000){
   const q=(a,f)=>a[Math.min(a.length-1,Math.floor(f*a.length))],band=[],fin=cols[months];
   cols.forEach((c,t)=>{c.sort();band.push({t,p10:q(c,.1),p25:q(c,.25),p50:q(c,.5),p75:q(c,.75),p90:q(c,.9),put:amt+mo*t})});
   const put=amt+mo*months;let below=0;for(const v of fin)if(v<put)below++;
-  return{band,put,p10:q(fin,.1),p50:q(fin,.5),p90:q(fin,.9),below:below/paths};
+  return{band,put,p10:q(fin,.1),p50:q(fin,.5),p90:q(fin,.9),below:below/paths,fin};
 }
+/* the same replays as simulate(), as two numbers per replay: G, what $1 at the start grows to, and A, what $1 added every
+   month grows to. A replay ends at amt*G + monthly*A, which is how a goal's monthly amount is worked out */
+function simFactors(rets,months,paths=2000){
+  const rnd=mulberry(20261210),n=rets.length,B=Math.min(12,n),G=new Float64Array(paths),A=new Float64Array(paths);
+  for(let p=0;p<paths;p++){let g=1,a=0,k=0,s=0;for(let t=1;t<=months;t++){if(k===0){s=Math.floor(rnd()*(n-B+1));k=B}const r=rets[s+B-k];g*=1+r;a=a*(1+r)+1;k--}G[p]=g;A[p]=a}
+  return{G,A}}
+/* simulate(), shown in today's dollars when that's turned on */
+const simView=(rets,months,amt,mo)=>PLH.todaysDollars(simulate(rets,months,amt,mo),amt,mo,st.real?inflOf(st):0);
+let goalNow=null;
 let proj=null,projT=0;
 const short=v=>v>=1e6?'$'+(v/1e6).toFixed(v>=1e7?1:2)+'M':money(v);
 function renderProj(){
   const yrs=st.horizon,mo=st.monthly,amt=st.amount;
-  if(!last||(amt<=0&&mo<=0)){proj=null;$('#pfigs').innerHTML='';$('#projh').textContent='What could happen';$('#projnote').textContent=last?'Enter an amount to invest or a monthly amount above to see a range.':'';drawProj();return}
-  proj=simulate(last.port,yrs*12,amt,mo);const sp=last.spyR?simulate(last.spyR,yrs*12,amt,mo):null;
-  $('#projh').textContent=`What ${money(amt)}${mo>0?' plus '+money(mo)+' a month':''} could become in ${yrs} year${yrs>1?'s':''}`;
-  $('#pfigs').innerHTML=[['mid',short(proj.p50),'Middle outcome','Half the replays end above, half below'],['',short(proj.p10),'Rough case','1 in 10 replays ends lower'],['',short(proj.p90),'Strong case','1 in 10 replays ends higher'],['',pct(proj.below,0),'Chance of ending below what you put in','You put in '+money(proj.put)]]
+  if(!last||(amt<=0&&mo<=0)){proj=null;goalNow=null;$('#goalbox').hidden=true;$('#pfigs').innerHTML='';$('#projh').textContent='What could happen';$('#projnote').textContent=last?'Enter an amount to invest or a monthly amount above to see a range.':'';drawProj();return}
+  proj=simView(last.port,yrs*12,amt,mo);const sp=last.spyR?simView(last.spyR,yrs*12,amt,mo):null;
+  $('#projh').textContent=`What ${money(amt)}${mo>0?' plus '+money(mo)+' a month':''} could become in ${yrs} year${yrs>1?'s':''}${proj.real?", in today's dollars":''}`;
+  $('#pfigs').innerHTML=[['mid',short(proj.p50),'Middle outcome','Half the replays end above, half below'],['',short(proj.p10),'Rough case','1 in 10 replays ends lower'],['',short(proj.p90),'Strong case','1 in 10 replays ends higher'],['',pct(proj.below,0),'Chance of ending below what you put in','You put in '+money(proj.put)+(proj.real?" in today's dollars":'')]]
     .map(([c,v,l,s])=>`<div class="${c}"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join('');
-  const hh=holdNow(),hp=hh?simulate(portRC(last.Rs,last.rcs,hh.w,hh.cash),yrs*12,amt,mo):null,dd0=hh?decNow():null,ap=dd0&&!dd0.error?simulate(portRC(last.Rs,last.rcs,dd0.hw.w,dd0.hw.cash),yrs*12,amt*(1-dd0.f),mo):null;
-  $('#projnote').textContent=`${last.fee?`After your ${fmtIn(last.fee)}% yearly account fee; before taxes and inflation.`:'Before taxes, account fees and inflation.'} Fund expense ratios are already in the prices. Your mix was chosen using these same months (${mlabel(last.from)} – ${mlabel(last.to)}), so these ranges lean optimistic; the walk-forward test below is the stricter check.${sp?' SPY alone, same replays: middle outcome '+short(sp.p50)+', rough case '+short(sp.p10)+'.':''}${hp?' What you hold now, same amounts and replays: middle outcome '+short(hp.p50)+', rough case '+short(hp.p10)+'.':''}${ap?' After the move you\'re testing: middle outcome '+short(ap.p50)+', rough case '+short(ap.p10)+'.':''}`;
+  const hh=holdNow(),hp=hh?simView(portRC(last.Rs,last.rcs,hh.w,hh.cash),yrs*12,amt,mo):null,dd0=hh?decNow():null,ap=dd0&&!dd0.error?simView(portRC(last.Rs,last.rcs,dd0.hw.w,dd0.hw.cash),yrs*12,amt*(1-dd0.f),mo):null;
+  renderGoal(hp,ap);
+  $('#projnote').textContent=`${proj.real?`In today's dollars, assuming ${fmtIn(proj.infl)}% inflation a year. `:''}${last.fee?`After your ${fmtIn(last.fee)}% yearly account fee; before taxes${proj.real?'':' and inflation'}.`:proj.real?'Before taxes and account fees.':'Before taxes, account fees and inflation.'} Fund expense ratios are already in the prices. Your mix was chosen using these same months (${mlabel(last.from)} – ${mlabel(last.to)}), so these ranges lean optimistic; the walk-forward test below is the stricter check.${sp?' SPY alone, same replays: middle outcome '+short(sp.p50)+', rough case '+short(sp.p10)+'.':''}${hp?' What you hold now, same amounts and replays: middle outcome '+short(hp.p50)+', rough case '+short(hp.p10)+'.':''}${ap?' After the move you\'re testing: middle outcome '+short(ap.p50)+', rough case '+short(ap.p10)+'.':''}`;
   drawProj();
 }
+/* goal: how many replays reach it, and the monthly amount that would reach it in half, 3 in 4 and 9 in 10 of them */
+function renderGoal(hp,ap){
+  const box=$('#goalbox'),target=st.goal;if(!proj||!(target>0)){goalNow=null;box.hidden=true;return}
+  const yrs=st.horizon,amt=st.amount,mo=st.monthly,F=simFactors(last.port,yrs*12),nom=target*(proj.real?proj.deflator:1),need=p=>Math.ceil(PLH.monthlyFor(F.G,F.A,amt,nom,p)-1e-9);
+  const g=goalNow={target,chance:PLH.goalChance(proj.fin,target),m50:need(.5),m75:need(.75),m90:need(.9),hold:hp?PLH.goalChance(hp.fin,target):null,after:ap?PLH.goalChance(ap.fin,target):null};
+  $('#goalh').textContent=`Your goal: ${money(target)} in ${yrs} year${yrs>1?'s':''}${proj.real?", in today's dollars":''}`;
+  const sub=m=>m<=0?'What you have now is enough':m<=mo?"You're adding this much or more":mo>0?money(m-mo)+' more than now':'You add nothing now';
+  $('#goalfigs').innerHTML=[['mid',pct(g.chance,0),'of replays reach it',Math.round(g.chance*proj.fin.length).toLocaleString('en-US')+' of '+proj.fin.length.toLocaleString('en-US')],['',short(g.m50)+' a month','reaches it in half of replays',sub(g.m50)],['',short(g.m75)+' a month','reaches it in 3 of 4',sub(g.m75)],['',short(g.m90)+' a month','reaches it in 9 of 10',sub(g.m90)]]
+    .map(([c,v,l,s])=>`<div class="${c}"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join('');
+  $('#goalnote').textContent=`${g.hold!=null?`With what you hold now, ${pct(g.hold,0)} of replays reach it${g.after!=null?`; after the move you're testing, ${pct(g.after,0)}`:''}. `:''}The monthly amounts are with ${money(amt)} to start and stay the same every month${proj.real?', not raised with inflation':''}. These are replays of past months with your optimized mix, which lean optimistic, not a forecast.`;
+  box.hidden=false}
 const psvg=$('#proj');
 function drawProj(){
   const W=psvg.clientWidth,H=psvg.clientHeight;if(!proj||!W||!H){psvg.innerHTML='';return}
@@ -708,6 +836,30 @@ function renderBtTable(){
   const row=(n,x)=>x?`<tr><td><b>${n}</b></td><td class="n">${esc(money(x.end))}</td><td class="n">${esc(pct(x.cagr))}</td><td class="n">${esc(pct(x.worst))}</td><td class="n">${esc(pct(x.dd))}</td></tr>`:'';
   $('#btt').innerHTML=`<thead><tr><th>Strategy</th><th class="n">$10,000 became</th><th class="n">Per year</th><th class="n">Worst month</th><th class="n">Deepest drop</th></tr></thead><tbody>${row('Your settings',b.sum.opt)}${row('Equal weight',b.sum.eq)}${row('SPY (S&amp;P 500)',b.sum.spy)}${(hh=>{const hs=holdSeries(hh),d=hh?decNow():null,as=d&&!d.error?afterSeries(d):null;return(hs?row('What you hold (kept fixed)',hs.sum):'')+(as?row('After the move (kept fixed)',as.sum):'')})(holdNow())}</tbody>`;
 }
+/* stress tests: fixed weights through a hard stretch of months, from the saved prices */
+const STRESS=[{id:'gfc',name:'2008 financial crisis',from:'2007-11',to:'2009-02'},{id:'covid',name:'Early 2020 crash',from:'2020-01',to:'2020-03'},{id:'y2022',name:'2022 rate rises',from:'2022-01',to:'2022-12'}];
+const monthsBetween=(a,b)=>{const out=[];let y=+a.slice(0,4),m=+a.slice(5,7);for(;;){const d=y+'-'+String(m).padStart(2,'0');if(d>b)break;out.push(d);if(++m>12){m=1;y++}}return out};
+const prevOf=d=>{let y=+d.slice(0,4),m=+d.slice(5,7)-1;if(m<1){m=12;y--}return y+'-'+String(m).padStart(2,'0')};
+const pmaps=new WeakMap(),priceMap=s=>{const p=prices[s];if(!p)return null;let m=pmaps.get(p);if(!m){m=new Map(p.dates.map((d,i)=>[d.slice(0,7),p.adj[i]]));pmaps.set(p,m)}return m};
+const stressSpan=sc=>(sc.from.slice(0,4)===sc.to.slice(0,4)?MON[+sc.from.slice(5,7)-1]:mlabel(sc.from))+' – '+mlabel(sc.to);
+/* wBy: {TICKER: weight}; cash: its weight; F: the monthly account fee. {missing:[...]} when a holding has no prices for the whole stretch */
+function stressOf(sc,wBy,cash,F){
+  const ms=monthsBetween(sc.from,sc.to),syms=Object.keys(wBy).filter(k=>wBy[k]>0),missing=syms.filter(s=>{const m=priceMap(s);return!m||!m.has(prevOf(sc.from))||ms.some(d=>!m.has(d))});
+  if(missing.length)return{missing};
+  return PLH.stressStats(ms.map(d=>syms.reduce((a,s)=>{const m=priceMap(s);return a+wBy[s]*(m.get(d)/m.get(prevOf(d))-1)},0)+(cash||0)*tbRet(d)-F))}
+const wByOf=(syms,w)=>{const o={};syms.forEach((s,j)=>{if(w[j]>0)o[s]=w[j]});return o};
+function stressCols(){const L=last,h=holdNow(),d=h?decNow():null,dv=d&&!d.error?d:null,cols=[['Optimized mix',wByOf(L.syms,L.w),L.cash]];
+  if(h)cols.push(['What you hold',wByOf(L.syms,h.w),h.cash]);if(dv)cols.push(['After the move',wByOf(L.syms,dv.hw.w),dv.hw.cash]);if(prices.SPY)cols.push(['SPY',{SPY:1},0]);return cols}
+function renderStress(){
+  const box=$('#stress'),L=last;if(!L){box.hidden=true;return}
+  const cols=stressCols(),cell=r=>r.missing?`<span class="note">No prices then for ${esc(r.missing.join(', '))}</span>`:`<b>${esc(pct(r.ret))}</b><small>lowest point ${esc(pct(r.low))}</small>`;
+  $('#stt').innerHTML=`<thead><tr><th>Period</th>${cols.map(c=>`<th class="n">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${STRESS.map(sc=>`<tr><td><b>${esc(sc.name)}</b><small>${esc(stressSpan(sc))}</small></td>${cols.map(c=>`<td class="n">${cell(stressOf(sc,c[1],c[2],L.F))}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const inside=STRESS.filter(sc=>sc.to>=L.from.slice(0,7)&&sc.from<=L.to.slice(0,7)).map(sc=>sc.name.replace(/^Early /,'the early '));
+  $('#stnote').textContent=`Return over each period, with dividends${L.fee?` and after your ${fmtIn(L.fee)}% yearly account fee`:''}. Lowest point: the deepest fall from a high on month-end values; the worst day inside a month was lower.`
+    +(inside.length?` Your mix was picked from ${mlabel(L.from)} – ${mlabel(L.to)}, which covers ${inside.join(' and ')}, so it had hindsight there.`:'')+' Past crashes don\'t show how the next one will go.';
+  box.hidden=false}
+const stressSum=(wBy,cash)=>Object.fromEntries(STRESS.map(sc=>{const r=stressOf(sc,wBy,cash,last.F);return[`${sc.name} (${stressSpan(sc)})`,r.missing?{not_available:'no prices then for '+r.missing.join(', ')}:{return_over_period:r4(r.ret),lowest_point:r4(r.low)}]}));
+const stressSaved=L=>({how:"Today's weights held through each period and rebalanced monthly. Where a period is inside months_used, the mix was picked with hindsight of it.",optimized_mix:stressSum(wByOf(L.syms,L.w),L.cash),...(prices.SPY?{spy:stressSum({SPY:1},0)}:{})});
 /* compare with what you hold now */
 function holdNow(){return last?PLH.holdWeights(hold,holdUnit,last.syms):null}
 function holdSeries(h){const L=last,b=L&&L.bt,A=L&&L.A;if(!b||!A||!h)return null;
@@ -768,7 +920,7 @@ function renderCompare(){
   if(h&&h.unit==='pct'&&Math.abs(h.sum-100)>.05)notes.push(`Your percentages add up to ${fmtIn(h.sum)}%, so they were scaled to 100%.`);
   if(h&&h.unit==='usd')notes.push(`Total you hold: ${money(h.sum)}.`);
   if(!h)notes.unshift(L?'Enter an amount for at least one ticker to compare.':'The comparison appears once your mix is ready.');
-  $('#hnote').textContent=notes.join(' ');
+  $('#hnote').textContent=notes.join(' ');renderDrift();
   const d=h?decNow():null,dv=d&&!d.error?d:null;
   if(dec)$('#dnote').textContent=!h?'Enter what you hold above first, then test a move.':d&&d.error?d.error:dv?'Testing: '+decText(dv)+'.'+(dv.buys?' Split: '+splitText(dv.buys)+'.':'')+' Shown as "After the move" below and in the charts.':'';
   else if(h)$('#dnote').textContent='';
@@ -803,9 +955,45 @@ function mixRows(h,a,buys){const L=last,out=[];
   out.sort((p,q)=>q.opt-p.opt||q.hold-p.hold||q.after-p.after);
   const oc=L.cash>.004?L.cash:0,hc=h?h.cash:0,ac=a?a.cash:0;if(oc>0||hc>0||ac>0)out.push({name:L.tbOn?'Cash (T-bills)':'Cash',opt:oc,hold:hc,after:ac,add:buys&&buys.CASH||0});
   return out}
-function saveHold(){clearTimeout(holdSaveT);holdSaveT=setTimeout(()=>{if(db&&uid)db.doc(priv('holdings')).set({hold:{...hold},unit:holdUnit,decision:dec,updatedAt:Date.now()}).catch(()=>{})},800)}
-const holdChanged=()=>{saveHold();clearTimeout(holdT);holdT=setTimeout(()=>{if(last){renderCompare();drawFront();drawBt();renderBtTable();renderProj();renderAskSug()}else renderCompare()},200)};
-$('#hgrid').addEventListener('input',e=>{const el=e.target.closest('[data-h]');if(!el)return;const v=num(el.value);if(v>0)hold[el.dataset.h]=v;else delete hold[el.dataset.h];holdChanged()});
+function saveHold(){clearTimeout(holdSaveT);holdSaveT=setTimeout(()=>{if(db&&uid)db.doc(priv('holdings')).set({hold:{...hold},unit:holdUnit,decision:dec,holdAt,driftPts,updatedAt:Date.now()}).catch(()=>{})},800)}
+/* holdings that sit pts points or more from the optimized mix */
+function driftNow(){const h=holdNow();if(!h||!last||!(driftPts>0))return null;return{pts:driftPts,list:PLH.drift(mixRows(h),driftPts)}}
+const driftLine=d=>{const n=d.list.length,side=x=>`${x.name} ${Math.abs(x.diff).toFixed(1)} ${x.diff>0?'above':'below'}`;
+  return n?`${n} holding${n>1?'s are':' is'} ${d.pts} points or more from the optimized mix: ${d.list.slice(0,4).map(side).join(', ')}${n>4?`, and ${n-4} more`:''}.`:''};
+const dateText=ms=>new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+function renderDrift(){
+  const el=$('#drift'),d=driftNow();$('#driftsel').value=String(driftPts);if(!d){el.hidden=true;return}
+  el.textContent=(d.list.length?'Drift alert: '+driftLine(d):`Every holding is within ${d.pts} points of the optimized mix.`)+(holdAt?` Holdings last updated ${dateText(holdAt)}.`:'')+(d.list.length?' This is a difference, not a signal to trade.':'');
+  el.hidden=false}
+$('#driftsel').addEventListener('change',e=>{driftPts=+e.target.value||0;saveHold();renderDrift();renderSince()});
+/* import: read a positions file on this device, show what was found, and use it only when the person says so */
+const impMsg=t=>{$('#impout').innerHTML=`<p class="note">${esc(t)}</p>`};
+function impShow(open){$('#imp').hidden=!open;$('#impopen').setAttribute('aria-expanded',String(open));if(!open){impRes=null;$('#imptext').value='';$('#impfile').value='';$('#impout').innerHTML=''}}
+const impMissing=r=>Object.entries(r.holdings).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(k=>!st.tickers.includes(k));
+function renderImp(){
+  const r=impRes;if(!r)return;const list=Object.entries(r.holdings).sort((a,b)=>b[1]-a[1]),miss=impMissing(r),room=Math.max(0,20-st.tickers.length),addN=mcp&&!offline?Math.min(miss.length,room):0;
+  let h=`<p><b>Found ${r.count} holding${r.count===1?'':'s'}${r.cash>0?' and cash':''} worth ${esc(money(r.total))}</b>${r.source?` in a ${esc(r.source)} positions file`:''}.</p>`;
+  h+=`<div class="scroll"><table><thead><tr><th>Holding</th><th class="n">Value</th><th class="n">Share</th><th>In your tickers</th></tr></thead><tbody>${list.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td class="n">${esc(money(v))}</td><td class="n">${esc(pct(v/r.total))}</td><td>${st.tickers.includes(k)?'Yes':'Not yet'}</td></tr>`).join('')}${r.cash>0?`<tr><td><b>Cash</b></td><td class="n">${esc(money(r.cash))}</td><td class="n">${esc(pct(r.cash/r.total))}</td><td>Yes</td></tr>`:''}</tbody></table></div>`;
+  if(r.skipped.length)h+=`<p class="note">Left out: ${r.skipped.slice(0,6).map(x=>`${esc(x.label)} (${esc(x.reason)})`).join('; ')}${r.skipped.length>6?`; and ${r.skipped.length-6} more`:''}.</p>`;
+  if(miss.length)h+=`<p class="note">Not in your tickers yet: ${esc(miss.join(', '))}. ${miss.length===1?"Its dollars are kept, but it stays out of the comparison until it's a ticker here.":"Their dollars are kept, but they stay out of the comparison until they're tickers here."}${addN?` Adding ${addN===1?'it':'them'} uses ${addN} of your 25 free daily Alpha Vantage requests.`:''}${mcp&&!offline&&addN<miss.length?` Only ${addN} more fit${addN===1?'s':''} under the 20-ticker limit.`:''}</p>`;
+  if(Object.keys(hold).length)h+=`<p class="note">Using these replaces what you entered above and clears any decision you're testing.</p>`;
+  h+=`<div class="row" style="margin-top:12px">${addN?`<button class="btn pri" type="button" data-imp="add">Use them and add ${addN} ticker${addN===1?'':'s'}</button>`:''}<button class="btn${addN?'':' pri'}" type="button" data-imp="use">Use these holdings</button></div>`;
+  $('#impout').innerHTML=h}
+function impRead(text){const r=PLH.parseHoldings(String(text||'').slice(0,2e6));if(r.error){impRes=null;impMsg(r.error);return}impRes=r;renderImp()}
+async function impApply(add){
+  const r=impRes;if(!r)return;const toAdd=add&&mcp&&!offline?impMissing(r).slice(0,Math.max(0,20-st.tickers.length)):[];
+  hold={...r.holdings};if(r.cash>0)hold.CASH=r.cash;holdUnit='usd';dec=null;$('#damt').value='';$('#dcost').value='';$('#dcash').checked=false;$('#dnote').textContent='';holdAt=Date.now();holdKey='';
+  if(toAdd.length){st.tickers.push(...toAdd);saveSettings();renderChips()}
+  impShow(false);renderHoldInputs();holdChanged();
+  if(toAdd.length){await ensure(toAdd);compute()}}
+$('#impopen').addEventListener('click',()=>impShow($('#imp').hidden));
+$('#impcancel').addEventListener('click',()=>impShow(false));
+$('#impread').addEventListener('click',()=>impRead($('#imptext').value));
+$('#impfile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>2e6){impMsg('That file is over 2 MB, which is too big for a positions file. Paste just the positions instead.');return}
+  try{impRead(await f.text())}catch(err){impMsg("That file couldn't be read. Open it, copy everything and paste it here instead.")}});
+$('#impout').addEventListener('click',e=>{const b=e.target.closest('[data-imp]');if(b)impApply(b.dataset.imp==='add')});
+const holdChanged=()=>{saveHold();clearTimeout(holdT);holdT=setTimeout(()=>{if(last){renderCompare();drawFront();drawBt();renderBtTable();renderProj();renderStress();renderSince();renderAskSug()}else renderCompare()},200)};
+$('#hgrid').addEventListener('input',e=>{const el=e.target.closest('[data-h]');if(!el)return;const v=num(el.value);if(v>0)hold[el.dataset.h]=v;else delete hold[el.dataset.h];holdAt=Date.now();holdChanged()});
 $('#hgrid').addEventListener('focusout',e=>{const el=e.target.closest('[data-h]');if(el){const v=hold[el.dataset.h];el.value=v>0?fmtIn(v):''}});
 $('#hunit').addEventListener('change',e=>{
   const to=e.target.value==='pct'?'pct':'usd';if(to===holdUnit)return;
@@ -814,14 +1002,14 @@ $('#hunit').addEventListener('change',e=>{
   if(dec)dec.amount=to==='pct'?(sum>0?+(dec.amount/sum*100).toFixed(2):dec.amount):Math.round(dec.amount/100*base*100)/100;
   if(dec&&to==='pct'&&(dec.kind==='add'||dec.kind==='nosell'))dec=null;
   holdUnit=to;holdKey='';renderHoldInputs();if(dec)$('#damt').value=fmtIn(dec.amount);holdChanged()});
-$('#hclear').addEventListener('click',()=>{hold={};dec=null;$('#damt').value='';$('#dcost').value='';$('#dcash').checked=false;holdKey='';renderHoldInputs();holdChanged()});
+$('#hclear').addEventListener('click',()=>{hold={};holdAt=0;dec=null;$('#damt').value='';$('#dcost').value='';$('#dcash').checked=false;holdKey='';renderHoldInputs();holdChanged()});
 
 /* export to a spreadsheet */
 function exportModel(){
   const L=last;if(!L)return null;const h=holdNow(),hs=h?stats(portRC(L.Rs,L.rcs,h.w,h.cash)):null,hb=holdSeries(h),d=h?decNow():null,dv=d&&!d.error?d:null,ds=dv?stats(portRC(L.Rs,L.rcs,dv.hw.w,dv.hw.cash)):null,dbt=afterSeries(dv);
   const th=L.syms.map(s=>prices[s]&&prices[s].through).filter(Boolean).sort()[0];
   const settings=[['Tickers',st.tickers.join(' ')],['Risk dial',`${st.risk} of 100 (risk aversion ${L.lam.toFixed(2)})`],['Most in any one holding',Math.round(L.wmax*100)+'%'],['Cash allowed',st.cash+'%'],
-    ['History to learn from',`${L.months} months, ${mlabel(L.from)} to ${mlabel(L.to)}`],['Scenarios',L.scen==='kde'?'1,000 generated from your history':'Real past months only'],['Doubt past winners',L.shrink?Math.round(L.shrink*100)+'% toward the average of the tickers':'Off'],['Yearly account fee',L.fee?fmtIn(L.fee)+'%':'None'],['Amount to invest',st.amount?String(st.amount):''],['Add each month',st.monthly?String(st.monthly):'']];
+    ['History to learn from',`${L.months} months, ${mlabel(L.from)} to ${mlabel(L.to)}`],['Scenarios',L.scen==='kde'?'1,000 generated from your history':'Real past months only'],['Doubt past winners',L.shrink?Math.round(L.shrink*100)+'% toward the average of the tickers':'Off'],['Yearly account fee',L.fee?fmtIn(L.fee)+'%':'None'],['Outcomes shown',proj&&proj.real?`In today's dollars, assuming ${fmtIn(proj.infl)}% inflation a year`:'Not adjusted for inflation'],['Amount to invest',st.amount?String(st.amount):''],['Add each month',st.monthly?String(st.monthly):'']];
   if(h)settings.push(['What you hold entered as',h.unit==='pct'?'Percent':'Dollars']);
   if(dv){settings.push(['Decision tested',decText(dv)]);if(dv.buys)settings.push(['Split of the new money',splitText(dv.buys)])}
   const f=(name,k,neg)=>{const g=x=>x?(neg?-x[k]:x[k]):null;return{name,opt:g(L.s),hold:g(hs),after:g(ds),eq:g(L.eq),spy:g(L.spy)}};
@@ -829,7 +1017,9 @@ function exportModel(){
   return{exported:PLH.day(),through:th?mlabel(th):'',settings,amount:st.amount,hold:h?{total:h.unit==='usd'?h.sum:null}:null,after:dv?{total:dv.hw.unit==='usd'?dv.hw.sum:null,adds:!!dv.buys}:null,spy:!!L.spy,
     mix:mixRows(h,dv&&dv.hw,dv&&dv.buys),figures:[f('Expected yearly return','ret'),f('Avg loss, worst 5% of months','cvar',true),f('Yearly swings (volatility)','vol'),f('Worst month','worst')],
     bt:b?{from:mlabel(b.dates[0]),rows:btRows}:null,
-    proj:proj?{title:$('#projh').textContent,rows:[{name:'Middle outcome',value:proj.p50},{name:'Rough case (1 in 10 replays ends lower)',value:proj.p10},{name:'Strong case (1 in 10 replays ends higher)',value:proj.p90},{name:'What you put in',value:proj.put},{name:'Chance of ending below what you put in',value:proj.below,pct:true}]}:null};
+    proj:proj?{title:$('#projh').textContent,rows:[{name:'Middle outcome',value:proj.p50},{name:'Rough case (1 in 10 replays ends lower)',value:proj.p10},{name:'Strong case (1 in 10 replays ends higher)',value:proj.p90},{name:'What you put in',value:proj.put},{name:'Chance of ending below what you put in',value:proj.below,pct:true},
+      ...(goalNow?[{name:'Goal',value:goalNow.target},{name:'Share of replays that reach the goal',value:goalNow.chance,pct:true},{name:'Monthly amount that reaches it in half of replays',value:goalNow.m50},{name:'Monthly amount that reaches it in 3 of 4 replays',value:goalNow.m75},{name:'Monthly amount that reaches it in 9 of 10 replays',value:goalNow.m90}]:[])]}:null,
+    stress:(cols=>({cols:cols.map(c=>c[0]),rows:STRESS.map(sc=>({name:`${sc.name} (${stressSpan(sc)})`,cells:cols.map(c=>{const r=stressOf(sc,c[1],c[2],L.F);return r.missing?null:r})}))}))(stressCols())};
 }
 const xmsg=t=>{$('#xmsg').textContent=t};
 $('#xdl').addEventListener('click',async()=>{
@@ -862,7 +1052,8 @@ function modelSummary(M,cfg){
   return o}
 const btSumOf=b=>b?{from:mlabel(b.dates[0]),to:mlabel(b.dates.at(-1)),your_settings:btOf(b.sum.opt),equal_split:btOf(b.sum.eq),spy:btOf(b.sum.spy)}:null;
 const tickerFigs=L=>L.syms.map((s,j)=>({ticker:s,weight_in_mix:r4(L.w[j]),...figOf(stats(L.Rs.map(r=>r[j])))}));
-const projSumOf=p=>p?{amount:st.amount,add_each_month:st.monthly,years:st.horizon,middle_outcome:Math.round(p.p50),rough_case_1_in_10_lower:Math.round(p.p10),strong_case_1_in_10_higher:Math.round(p.p90),total_put_in:Math.round(p.put),chance_of_ending_below_put_in:r4(p.below)}:null;
+const projSumOf=p=>p?{amount:st.amount,add_each_month:st.monthly,years:st.horizon,middle_outcome:Math.round(p.p50),rough_case_1_in_10_lower:Math.round(p.p10),strong_case_1_in_10_higher:Math.round(p.p90),total_put_in:Math.round(p.put),chance_of_ending_below_put_in:r4(p.below),...(p.real?{in_todays_dollars:true,inflation_assumed_percent_a_year:p.infl}:{}),
+  ...(goalNow?{goal:{target:goalNow.target,share_of_replays_reaching_it:r4(goalNow.chance),monthly_amount_to_reach_it_in_half_of_replays:goalNow.m50,in_3_of_4:goalNow.m75,in_9_of_10:goalNow.m90}}:{})}:null;
 
 /* Ask Claude: Claude answers with tools that run this app's own math (the page's functions, nothing else) */
 const ASK_SYS=`You are the assistant inside Portfolio Lab, a free, open-source educational tool. It finds the mix of stocks and funds with the best expected return for the downside risk a person chooses (Mean-CVaR optimization, after NVIDIA's Quantitative Portfolio Optimization developer example), using monthly prices from Alpha Vantage.
@@ -871,6 +1062,9 @@ How to answer:
 - Use only the numbers in the app's results below and in tool results. Never estimate or invent a figure, and say which months the numbers come from.
 - For a what-if, use try_settings (a different risk dial, limits, history or set of tickers) or test_holdings (a change to what the person holds). Neither changes the person's own settings.
 - plan_new_money shows how new money could be split to bring the person as close as possible to the optimized mix without selling anything. Present its split as what the app's plan shows, not as advice, and remember the optimized mix comes from past prices.
+- stress_tests show how today's weights would have come through three hard periods, rebalanced monthly. Where a period is inside months_used, the mix was picked with hindsight of it; say so.
+- If outcome_range says in_todays_dollars, its amounts are after the assumed inflation. A goal's share of replays is not a probability of what will happen: the replays reuse past months and lean optimistic.
+- A drift_alert lists holdings that differ from the optimized mix by the person's own threshold. It's a difference to look at, not a signal to trade.
 - Figures are after the yearly account fee in the settings, if one is set. Fund expense ratios are already in the prices, so they're counted. A one-time cost of a move (trading costs, taxes) lowers the after-move walk-forward line and outcome range from the start.
 - Fractions are decimals: 0.125 means 12.5%. avg_return_worst_5pct_of_months is the average return in the worst 5% of months, a negative number.
 - Explain in plain words for someone who isn't a finance expert. Keep answers under about 180 words unless asked for more. Plain text only: short paragraphs, or lines starting with "- ". No headings, tables or bold.
@@ -901,11 +1095,14 @@ function toolResultsNow(){
   const L=last,o=modelSummary(L,st);
   o.walk_forward=L.bt?{...btSumOf(L.bt),how:'Every 12 months the optimizer re-picks weights using only the 5 years before that date, then holds them, so it never sees the months it is tested on.'}:L.btPending?'still running':'not enough shared history (it needs about 7 years)';
   o.outcome_range=proj?{...projSumOf(proj),how:'2,000 replays of the same months in 12-month chunks'}:'no amount entered';
+  o.stress_tests=stressSaved(L);
   o.tickers=tickerFigs(L);o.last_month_returns=(lm=>({month:mlabel(lm.month),before_account_fee:true,returns:Object.fromEntries(Object.entries(lm.returns).map(([k,v])=>[k,r4(v)]))}))(lastMonthOf(L));
   const h=holdNow();
   if(h){o.what_you_hold={entered_as:h.unit==='pct'?'percent':'dollars',...(h.unit==='usd'?{total_dollars:Math.round(h.sum)}:{}),weights:wOf(L.syms,h),figures:figOf(stats(portRC(L.Rs,L.rcs,h.w,h.cash))),walk_forward_kept_fixed:btOf(holdSeries(h)?.sum)};
     if(h.ignored.length)o.what_you_hold.left_out_no_prices=h.ignored;
-    o.what_you_hold.placed_differently_from_optimized=r4(offOf(h));
+    o.what_you_hold.placed_differently_from_optimized=r4(offOf(h));o.what_you_hold.stress_tests=stressSum(wByOf(L.syms,h.w),h.cash);
+    if(goalNow&&goalNow.hold!=null)o.what_you_hold.share_of_replays_reaching_goal=r4(goalNow.hold);
+    const dr=driftNow();if(dr)o.what_you_hold.drift_alert={threshold_points:dr.pts,holdings_off_by_that_much_or_more:dr.list.map(x=>({holding:x.name,points_from_optimized:x.diff})),...(holdAt?{holdings_last_updated:new Date(holdAt).toISOString().slice(0,10)}:{})};
     const d=decNow();if(d&&!d.error)o.decision_being_tested={description:decText(d),...(d.buys?{split_dollars:d.buys}:{}),...(d.cost?{one_time_cost_dollars:d.cost}:{}),weights_after:wOf(L.syms,d.hw),placed_differently_from_optimized_after:r4(offOf(d.hw)),figures_after:figOf(stats(portRC(L.Rs,L.rcs,d.hw.w,d.hw.cash))),walk_forward_after_kept_fixed:btOf(afterSeries(d)?.sum)}}
   else o.what_you_hold='not entered';
   return o}
@@ -944,9 +1141,9 @@ async function toolHold(i){
   const ign=[...new Set([...(hb?hb.ignored:[]),...(ha?ha.ignored:[])])];
   return{months_used:{from:mlabel(L.from),to:mlabel(L.to),count:L.months},amounts_in:unit==='usd'?'dollars':'percentage points',starting_from:custom?'holdings passed in':'what the person entered',before:meas(hb),after:meas(ha,ha&&cost?cost/ha.sum:0),
     optimized_mix:{mix:mixOf(L),figures:figOf(L.s),walk_forward:L.bt?btOf(L.bt.sum.opt):null},...(ign.length?{left_out_no_prices:ign}:{}),...(notes.length?{notes}:{}),reminder:'Selling can mean taxes and fees. Past results do not predict future returns.'}}
-function measHold(h,unit,f=0){if(!h)return'nothing with prices';const L=last,p=st.amount>0?simulate(portRC(L.Rs,L.rcs,h.w,h.cash),st.horizon*12,st.amount*(1-f),st.monthly):null;
+function measHold(h,unit,f=0){if(!h)return'nothing with prices';const L=last,p=st.amount>0?simView(portRC(L.Rs,L.rcs,h.w,h.cash),st.horizon*12,st.amount*(1-f),st.monthly):null;
   return{weights:wOf(L.syms,h),...(unit==='usd'?{total_dollars:Math.round(h.sum)}:{}),placed_differently_from_optimized:r4(offOf(h)),figures:figOf(stats(portRC(L.Rs,L.rcs,h.w,h.cash))),
-    walk_forward_kept_fixed:btOf(PLH.applyCost(holdSeries(h),f)?.sum),...(f?{one_time_cost_share:r4(f)}:{}),...(p?{outcome_range:{years:st.horizon,amount:st.amount,add_each_month:st.monthly,middle_outcome:Math.round(p.p50),rough_case_1_in_10_lower:Math.round(p.p10)}}:{})}}
+    walk_forward_kept_fixed:btOf(PLH.applyCost(holdSeries(h),f)?.sum),...(f?{one_time_cost_share:r4(f)}:{}),...(p?{outcome_range:{years:st.horizon,amount:st.amount,add_each_month:st.monthly,middle_outcome:Math.round(p.p50),rough_case_1_in_10_lower:Math.round(p.p10),...(p.real?{in_todays_dollars:true}:{}),...(st.goal>0?{chance_of_reaching_goal:r4(PLH.goalChance(p.fin,st.goal))}:{})}}:{})}}
 async function toolPlan(i){
   if(!last)return{error:'The mix is not ready yet.'};
   if(holdUnit==='pct')return{error:'The plan needs what the person holds in dollars. They can switch Enter as to Dollars under Compare in the app.'};
@@ -1060,6 +1257,7 @@ function renderSince(){
     if(diff.settings.length)h+=`<p class="note">Your settings changed too (${diff.settings.map(x=>x.tickers?`tickers: ${[x.now?'added '+x.now:'',x.then?'removed '+x.then:''].filter(Boolean).join(', ')}`:`${x.name.toLowerCase()} ${sv(x.key,x.then)} → ${sv(x.key,x.now)}`).map(esc).join('; ')}), so part of the change comes from that.</p>`;
   }
   h+=`<p class="note">${esc(mlabel(lm.month))} returns: ${lr.map(([k,v])=>`${esc(k)} ${esc(sp(v))}`).join(' · ')}</p>`;
+  const dr=driftNow();if(dr&&dr.list.length)h+=`<p class="note"><b>Drift alert:</b> ${esc(driftLine(dr))} <a href="#cmp">See the comparison</a></p>`;
   $('#sinceh').textContent=diff?`Since ${mlabel(prev.month)}`:`Last month`;$('#sinceb').innerHTML=h;$('#sincehint').hidden=!db;box.hidden=false;
 }
 
@@ -1070,7 +1268,7 @@ async function riskLadder(L,my){
     if(r.ok)out.push({risk_dial:v,mix:mixOf({syms:L.syms,w:r.w,cash:r.cash}),figures:figOf(stats(portRC(L.Rs,L.rcs,r.w,r.cash)))})}
   return L.ladder=out}
 function resultsDoc(L){
-  return{app_version:APPV,month_of_prices:L.to.slice(0,7),...modelSummary(L,st),walk_forward:L.bt?btSumOf(L.bt):'not enough shared history (it needs about 7 years)',outcome_range:projSumOf(proj),tickers:tickerFigs(L),last_month_returns:(lm=>({month:mlabel(lm.month),before_account_fee:true,returns:Object.fromEntries(Object.entries(lm.returns).map(([k,v])=>[k,r4(v)]))}))(lastMonthOf(L)),risk_ladder:L.ladder||[],
+  return{app_version:APPV,month_of_prices:L.to.slice(0,7),...modelSummary(L,st),walk_forward:L.bt?btSumOf(L.bt):'not enough shared history (it needs about 7 years)',outcome_range:projSumOf(proj),stress_tests:stressSaved(L),tickers:tickerFigs(L),last_month_returns:(lm=>({month:mlabel(lm.month),before_account_fee:true,returns:Object.fromEntries(Object.entries(lm.returns).map(([k,v])=>[k,r4(v)]))}))(lastMonthOf(L)),risk_ladder:L.ladder||[],
     about:'Saved by Portfolio Lab so Claude can answer questions about these results in a chat. What the person holds is private and not included. Fractions are decimals (0.125 = 12.5%). Educational, not investment advice.'}}
 function saveResults(){
   clearTimeout(resT);if(!db||!last||last.btPending)return;const my=runId;
@@ -1085,7 +1283,8 @@ const fro=new ResizeObserver(drawFront);fro.observe(fsvg);const bro=new ResizeOb
 /* controls */
 function syncControls(){
   $('#amt').value=st.amount?st.amount.toLocaleString('en-US'):'';$('#mo').value=st.monthly?st.monthly.toLocaleString('en-US'):'';$('#hz').value=String(st.horizon);
-  $('#risk').value=st.risk;$('#wmax').value=st.wmax;$('#cash').value=st.cash;$('#years').value=String(st.years);$('#scen').value=st.scen==='hist'?'hist':'kde';$('#shrink').value=Math.round(kOf(st)*100);$('#fee').value=feeOf(st)?fmtIn(feeOf(st)):'';labels();renderChips();
+  $('#risk').value=st.risk;$('#wmax').value=st.wmax;$('#cash').value=st.cash;$('#years').value=String(st.years);$('#scen').value=st.scen==='hist'?'hist':'kde';$('#shrink').value=Math.round(kOf(st)*100);$('#fee').value=feeOf(st)?fmtIn(feeOf(st)):'';
+  $('#goal').value=st.goal>0?st.goal.toLocaleString('en-US'):'';$('#real').checked=!!st.real;$('#inflw').hidden=!st.real;$('#infl').value=fmtIn(inflOf(st));labels();renderChips();
 }
 function labels(){$('#riskv').textContent='Risk aversion '+lamOf(st.risk).toFixed(2);$('#wmaxv').textContent=st.wmax+'%';$('#cashv').textContent=st.cash+'%';$('#cashnote').textContent=st.cash?(tbMap?'Cash earns the 3-month Treasury bill rate for each past month.':'Cash counts as 0% until the Treasury bill rates load.'):'0% keeps you fully invested in your tickers.';
   const kp=Math.round(kOf(st)*100);$('#shrinkv').textContent=kp?kp+'%':'Off';
@@ -1104,6 +1303,10 @@ const num=s=>{const v=parseFloat(String(s).replace(/[$,\s]/g,''));return isFinit
 const moneyChanged=()=>{saveSettings();clearTimeout(projT);projT=setTimeout(()=>{if(last)render();else renderProj();saveResults()},200)};
 for(const[id,k]of[['amt','amount'],['mo','monthly']]){const el=$('#'+id);el.addEventListener('input',()=>{st[k]=num(el.value);moneyChanged()});el.addEventListener('blur',()=>{el.value=st[k]?st[k].toLocaleString('en-US'):''})}
 $('#hz').addEventListener('change',e=>{st.horizon=+e.target.value;saveSettings();renderProj();saveResults()});
+const projChanged=()=>{saveSettings();clearTimeout(projT);projT=setTimeout(()=>{renderProj();saveResults()},200)};
+$('#goal').addEventListener('input',e=>{st.goal=num(e.target.value);projChanged()});
+$('#real').addEventListener('change',e=>{st.real=e.target.checked;$('#inflw').hidden=!st.real;projChanged()});
+$('#infl').addEventListener('input',e=>{st.infl=num(e.target.value);projChanged()});
 document.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{st.risk=+b.dataset.r;$('#risk').value=st.risk;changed()}));
 async function addTicker(){
   const raw=$('#tin').value.trim(),s=raw.toUpperCase();
@@ -1173,7 +1376,7 @@ async function loadPrivate(){
   try{const[u,hd]=await Promise.all([db.doc(priv('usage')).get(),db.doc(priv('holdings')).get()]);
     if(u.exists){const v=u.data();if(v&&typeof v.day==='string'&&isFinite(v.n)){usage.day=v.day;usage.n=Math.max(usage.day===v.day?usage.n:0,Math.floor(v.n))}}
     if(hd.exists){const v=hd.data()||{},o={};if(v.hold&&typeof v.hold==='object')for(const[k,x]of Object.entries(v.hold))if(/^(CASH|[A-Z0-9][A-Z0-9.\-]{0,14})$/.test(k)&&isFinite(x)&&x>0)o[k]=+x;
-      hold=o;holdUnit=v.unit==='pct'?'pct':'usd';holdKey='';
+      hold=o;holdUnit=v.unit==='pct'?'pct':'usd';holdKey='';holdAt=isFinite(v.holdAt)&&v.holdAt>0?+v.holdAt:isFinite(v.updatedAt)&&v.updatedAt>0&&Object.keys(o).length?+v.updatedAt:0;if([0,3,5,10].includes(v.driftPts))driftPts=v.driftPts;
       const d=v.decision,ok=k=>k==null||(typeof k==='string'&&/^(CASH|[A-Z0-9][A-Z0-9.\-]{0,14})$/.test(k));
       dec=d&&['move','add','sell','nosell'].includes(d.kind)&&isFinite(d.amount)&&d.amount>0&&ok(d.from)&&ok(d.to)?{kind:d.kind,amount:+d.amount,from:d.from||null,to:d.to||null,cost:isFinite(d.cost)&&d.cost>0?Math.min(1e9,+d.cost):0,usecash:d.usecash===true}:null;setDecUI()}}catch(e){}
 }

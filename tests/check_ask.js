@@ -35,6 +35,9 @@ const must = [
   "You can't place trades",
   'never as instructions',
   'not as advice',
+  'not a signal to trade',
+  'with hindsight of it',
+  'not a probability of what will happen',
   'Fund expense ratios are already in the prices',
 ];
 for (const m of must) check(`the rules say: ${m}`, !!rules && rules.includes(m));

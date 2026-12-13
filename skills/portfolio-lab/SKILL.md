@@ -57,22 +57,25 @@ Keep it short:
 7. Under Compare with what you hold now, they can enter their current holdings to see them beside the optimized mix, and Test a decision shows how a move would change their figures before they make it: moving money, adding new money, selling to cash, or **Add without selling**, which splits new money to bring them as close as possible to the optimized mix without selling anything. A one-time cost (trading costs and taxes) can be included. What they enter is saved privately. Export to spreadsheet saves the results as a CSV file, after Claude asks them to confirm the download.
 8. **Yearly account fee** (an advisor's or platform's fee) is taken out of every figure if they enter it. Fund expense ratios are already in the prices, so they shouldn't enter those.
 9. **Since last month**, under the mix, shows how the mix and its figures changed since an earlier month, and last month's return for each ticker.
-10. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
+10. **Import from your brokerage**, under Compare, fills in their holdings from the positions file (CSV) they download from Fidelity, Schwab, Vanguard or another brokerage. It's read on their device and only symbols and dollar values are kept. Never ask them to share that file or their account details with you in the chat.
+11. **Stress tests** show how the mix, what they hold and SPY would have come through 2008, early 2020 and 2022. Under What could happen, a **Goal** shows how many replays reach a target and the monthly amount that would, and **In today's dollars** adjusts for inflation. A **Drift alert** flags holdings far from the optimized mix.
+12. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
 
 ## Questions in a chat, and investment decisions
 
-Each time the app finishes a run, it saves its results in its own storage so you can answer questions in any chat: `results/latest` (settings, the months used, the mix, its figures beside an equal split and SPY, each ticker's figures, the walk-forward test, the outcome range a risk ladder: the mix and figures at risk dial 0, 25, 50, 75 and 100, and `last_month_returns`, each ticker's return in the last finished month), plus one snapshot a month in `history/<YYYY-MM>`. Saved runs are in `runs` and the settings in `settings/main`.
+Each time the app finishes a run, it saves its results in its own storage so you can answer questions in any chat: `results/latest` (settings, the months used, the mix, its figures beside an equal split and SPY, each ticker's figures, the walk-forward test, the outcome range a risk ladder: the mix and figures at risk dial 0, 25, 50, 75 and 100, `last_month_returns`, each ticker's return in the last finished month, and `stress_tests`, the mix and SPY through three hard periods), plus one snapshot a month in `history/<YYYY-MM>`. Saved runs are in `runs` and the settings in `settings/main`.
 
 **When the user asks about their Portfolio Lab results,** find their Portfolio Lab artifact (list their artifacts and look for that title) and read `results/latest` with the Artifact tool's database reading (`read_db`; on some setups `db_get`, `db_list` or `db_query` with the artifact's slug). Answer from those numbers only:
 
 - Fractions are decimals (0.125 is 12.5%). Say which months the numbers come from (`months_used`), and if `month_of_prices` is more than a month or two old, say that opening the app adds the newer months.
 - The optimized mix's figures are measured on the same months it was picked from, so they flatter it. The walk-forward test, which never sees the months it is tested on, is the fairer check: point to it when you compare.
+- `stress_tests` hold today's weights through each period, rebalanced monthly. Where a period is inside `months_used`, the mix was picked with hindsight of it; say so. `outcome_range.goal`, if there is one, gives the share of replays that reach the person's target and the monthly amounts that would; it's not a probability of what will happen. If `outcome_range.in_todays_dollars` is true, its amounts are after the assumed inflation.
 - If `settings.yearly_account_fee_percent` is above 0, every figure is after that account fee; `last_month_returns` are before it. Fund expense ratios are already in the prices.
 - If `settings.doubt_past_winners_percent` is above 0, the mix was picked after pulling each ticker's expected return that far toward the average of the tickers, so past winners counted for less; say so when you explain the mix.
 - For "what if I raise or lower the risk dial", use the risk ladder. For questions about change over time, compare the `history` snapshots.
 - Don't work out a new mix or new figures yourself, and don't estimate. For any other what-if, a different ticker list or limits, send them to Ask Claude in the app, which runs the app's own math.
 - Reading is all you do from a chat. Don't write to the app's storage.
-- What the user holds is private to them, even from you, so you can't read it. For anything about their own holdings, point them to Compare and Test a decision, or Ask Claude, in the app.
+- What the user holds, and their drift alert, are private to them, even from you, so you can't read them. For anything about their own holdings, point them to Compare and Test a decision, or Ask Claude, in the app.
 
 **When the user is weighing an investment decision** about stocks or ETFs (buying, selling, moving money between holdings, adding new money, rebalancing):
 

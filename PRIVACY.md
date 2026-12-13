@@ -8,9 +8,9 @@ Portfolio Lab collects nothing for its developer. It has no server of its own, n
 
 | Where you use it | What is saved | Where it lives |
 | --- | --- | --- |
-| Claude app (web or desktop) | Your settings (including a yearly account fee, if you enter one), tickers, the dollar amounts you type, saved runs, monthly prices, Treasury bill rates, and the last price-loading error message | The storage of your own Portfolio Lab artifact, in your Claude account |
+| Claude app (web or desktop) | Your settings (including a yearly account fee, a goal and an inflation rate, if you enter them), tickers, the dollar amounts you type, saved runs, monthly prices, Treasury bill rates, and the last price-loading error message | The storage of your own Portfolio Lab artifact, in your Claude account |
 | Claude app (web or desktop) | The latest results (mix, figures, walk-forward test, outcome range, the mix at five risk-dial settings and each ticker's return last month) and one snapshot of them a month, kept up to 36 months, so Claude can answer questions about them in a chat and the app can show Since last month. They never include what you hold | The same storage |
-| Claude app (web or desktop) | What you hold now and a decision you're testing (including its amount, one-time cost and whether to invest your cash), if you enter them under Compare, and the number of Alpha Vantage requests the app made today | A private part of that storage that only you can read, even if you share the app |
+| Claude app (web or desktop) | What you hold now (typed or imported), when you last changed it, your drift-alert threshold, and a decision you're testing (including its amount, one-time cost and whether to invest your cash), if you enter them under Compare, and the number of Alpha Vantage requests the app made today | A private part of that storage that only you can read, even if you share the app |
 | Claude Code | Your tickers, the monthly prices and Treasury bill rates for them, and the number of Alpha Vantage requests made today | Two files in your project folder: `portfolio-lab.html` and `portfolio-lab-data.json` |
 | Claude Code's page | What you hold now and a decision you're testing, if you enter them under Compare | Nowhere: they're cleared when you close the page |
 | Any version | A spreadsheet export, if you make one | A CSV file saved on your own device, or text you copy |
@@ -18,6 +18,8 @@ Portfolio Lab collects nothing for its developer. It has no server of its own, n
 | Run without Claude | Your tickers and their prices | The same two files, wherever you choose |
 
 The developer never receives any of this.
+
+**Importing from a brokerage file:** the file you choose or paste is read in your browser and isn't sent anywhere. Portfolio Lab keeps only each symbol and its dollar value, as holdings, and discards the rest, including account numbers and names. It never connects to your brokerage.
 
 ## What is sent, and to whom
 

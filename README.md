@@ -35,6 +35,11 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 - **Count what it costs.** Enter a yearly account fee, such as an advisor's or platform's, and every figure is shown after it; it doesn't change the mix. Add a one-time cost to a decision you're testing, such as trading costs or tax on a sale. Fund expense ratios are already in the prices, so they're counted without you entering them.
 - **Ask about it in any chat.** Each run's results are saved for Claude, so you can ask "How does my Portfolio Lab mix look?" in any chat. What you hold stays private, even from Claude there.
 - **A monthly check-in.** Under your mix, **Since last month** shows how the mix and its figures changed and what each ticker returned last month. Ask Claude to "set up a monthly Portfolio Lab check-in" and, where Claude can schedule tasks, it runs that summary for you early each month.
+- **Import your holdings.** Choose the positions file (CSV) you download from Fidelity, Schwab, Vanguard or another brokerage, or paste it. Portfolio Lab reads it on your device, adds up each holding across accounts, counts money market funds as cash, and shows you what it found before anything changes. Account numbers are never kept.
+- **Stress tests.** See how today's mix, what you hold and SPY would have come through the 2008 financial crisis, the early 2020 crash and 2022, with the return over each period and the lowest point along the way.
+- **Goals.** Enter a target, such as $500,000 in 15 years, and see how many of the 2,000 replays reach it, and the monthly amount that would reach it in half, 3 in 4 and 9 in 10 of them.
+- **Today's dollars.** Show every outcome after an inflation rate you choose, so long-range numbers mean what they would buy today.
+- **Drift alert.** Pick a threshold, and Portfolio Lab tells you when a holding sits that many points or more from the optimized mix.
 - **Export to a spreadsheet.** Save your settings, mix, comparison, test and outcome range as a CSV file for Excel, Google Sheets or Numbers, or copy them as a table to paste.
 - **A counter for your free requests.** The app shows how many of Alpha Vantage's 25 free daily requests Portfolio Lab has used today, so you know how many tickers you can still add.
 - **Unlimited runs.** Every calculation happens in your browser, so you can re-run the mix, the test and the outcome range as often as you like, with no daily cap and no Claude usage. Your free Alpha Vantage requests are spent only on loading new tickers and new months, and your Claude usage only on questions you ask Claude.
@@ -52,9 +57,13 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 
 ![Chart of return against average loss in the worst 5% of months for each ticker and the optimized mix, above a walk-forward test chart and table](docs/images/frontier-backtest.png)
 
-**See a range of outcomes for your own amount.** Middle, rough and strong cases from 2,000 replays of past months, with a plain note on why the ranges lean optimistic.
+**See a range of outcomes for your own amount, and set a goal.** Middle, rough and strong cases from 2,000 replays of past months, how many of them reach your goal, and a plain note on why the ranges lean optimistic.
 
-![Middle, rough and strong outcomes for 10,000 dollars plus 200 dollars a month over 10 years, with a fan chart](docs/images/projection.png)
+![Middle, rough and strong outcomes for 10,000 dollars plus 200 dollars a month over 10 years, a goal of 250,000 dollars with the share of replays that reach it and the monthly amounts that would, and a fan chart](docs/images/projection.png)
+
+**Stress-test it.** Today's weights carried through three hard stretches, beside what you hold and SPY.
+
+![Stress tests table: return and lowest point for the optimized mix, what you hold and SPY in the 2008 financial crisis, the early 2020 crash and 2022](docs/images/stress.png)
 
 **Ask Claude about your mix.** Tap a suggested question or type your own. Claude runs what-ifs with the app's own math and never changes your settings.
 
@@ -88,6 +97,8 @@ The [setup guide](SETUP.md) covers each step, every setting and what each messag
 | Claude app | "Set up Portfolio Lab." | Claude publishes your own copy of the app and loads prices for the 10 starter tickers |
 | Claude app | "Update my Portfolio Lab." | Claude republishes the newest version over your copy; your prices, settings and saved runs carry over |
 | Claude app | "Set up a monthly Portfolio Lab check-in." | Claude schedules a short summary early each month, where it can schedule tasks: last month's returns and how your mix changed |
+| In the app | **Import from your brokerage**, then choose your positions file | Your holdings are filled in from the file, after you check what it found |
+| In the app | Goal: $500,000, 15 years | The share of replays that reach it, and the monthly amounts that would |
 | In the app | Test a decision: **Add without selling**, $5,000 | The app splits the money to get as close as possible to the optimized mix without selling, and shows before and after |
 | Claude app | "How does my Portfolio Lab mix look this month?" | Claude reads your app's latest saved results and explains them, including how the risk dial would change the mix |
 | Claude app | "I'm thinking of moving $5,000 from SPY into QQQ. What would that do?" | Claude shows how the move relates to your current mix and points you to Test a decision, which measures it on your own holdings |
@@ -167,6 +178,8 @@ Without a key or without Python, Claude saves the page with no prices in it. It 
 | Add without selling, account fee, one-time cost | Yes | Yes | Yes |
 | Since last month | Yes, compared with earlier months | Last month's returns only | Last month's returns only |
 | Monthly check-in | Yes, where Claude can schedule tasks | No | No |
+| Import holdings from a brokerage file | Yes, and it can add missing tickers | Yes | Yes |
+| Stress tests, goals, today's dollars, drift alert | Yes | Yes | Yes, where pasted prices cover the period |
 | Ask Claude in the app | Yes | No | No |
 | Ask about your results in any chat | Yes, from the results the app saves | Ask in Claude Code | No |
 | Export to a spreadsheet | Yes, as a CSV file or a copied table | Yes | Yes |
@@ -242,6 +255,10 @@ The full [privacy policy](PRIVACY.md) explains what is collected, how it's used 
 - The app uses monthly prices and only the months that all your tickers share, so a young ticker shortens the history for the whole mix.
 - Prices outside the US stay in their own currency.
 - Results are before taxes and inflation, and before account fees unless you enter one. Fund expense ratios are already in the prices.
+- Stress tests use month-end prices and today's weights; the worst day inside a month was lower, and the next crash won't look like the last ones. A ticker needs prices for the whole period to be included.
+- A goal's share of replays is not a probability: the replays reuse the same past months your mix was picked from, so they lean optimistic.
+- Today's dollars uses one inflation rate you choose for every year. Real inflation varies.
+- The import reads the positions layouts Fidelity, Schwab and Vanguard use, and any sheet with a symbol and a value column. Brokerages change their files; if yours isn't read, paste lines like `VTI 12000` or open an issue. Options, bonds and CDs are left out and named.
 - Add without selling aims at the optimized mix, which comes from past prices. It shows a way to get closer to that mix, not a recommendation to buy.
 - Ask Claude can make mistakes. Its numbers come from the app, but check anything important on screen before you act on it.
 
@@ -267,6 +284,9 @@ No. It shows the mix that did best in the past for the downside risk you pick, a
 
 **Does Ask Claude cost anything?**
 Each question uses your Claude plan's usage, like a message in a chat. The first time, Claude asks whether Portfolio Lab may use Claude. Everything else in the app, including Test a decision, runs in your browser and uses none.
+
+**Is my brokerage file uploaded anywhere?**
+No. The app reads it in your browser. It keeps only each symbol and its dollar value, in the same private storage as holdings you type, and drops everything else, including account numbers and names. Portfolio Lab never connects to your brokerage and can't see or change your account.
 
 **Does it count fees?**
 Fund and ETF expense ratios, yes: they're taken out of a fund's price every day, so the prices Portfolio Lab uses already include them. For anything on top, such as an advisor's or platform's fee, enter it as a **Yearly account fee**. For a move you're considering, enter its trading costs or tax as a **One-time cost** under Test a decision.

@@ -2,6 +2,18 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-13
+
+Five additions that make the app quicker to start with and more useful to come back to.
+
+- **Import from your brokerage.** Choose or paste a positions file from Fidelity, Schwab, Vanguard or any sheet with a symbol and a value column. Read on your device: holdings are added up across accounts, money market funds count as cash, and options, bonds, CDs and pending activity are left out and named. You see what was found before anything changes, and can add missing tickers in the same step. Account numbers and names are never kept
+- **Stress tests.** A new section shows the return and lowest point for the optimized mix, what you hold, a decision you're testing and SPY through the 2008 financial crisis, the early 2020 crash and 2022, from the saved monthly prices, and says where the mix had hindsight
+- **Goals.** Enter a target under What could happen to see the share of replays that reach it, and the monthly amount that reaches it in half, 3 in 4 and 9 in 10 of them
+- **Today's dollars.** Show outcomes, what you put in and your goal after an inflation rate you choose
+- **Drift alert.** A threshold of 3, 5 or 10 points flags holdings that far from the optimized mix, in Compare and in Since last month, with the date you last updated your holdings
+- Ask Claude, the results saved for a chat and the spreadsheet export include the stress tests and the goal; Ask Claude also sees your drift alert
+- With today's dollars off, every existing number is unchanged. New checks cover the brokerage layouts, the stress math against a separate calculation, the goal amounts and the inflation adjustment
+
 ## [1.4.0] - 2026-12-13
 
 Three additions for deciding what to do with your money, and a monthly habit.

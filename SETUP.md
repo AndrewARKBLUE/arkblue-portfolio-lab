@@ -139,6 +139,37 @@ Under what you hold, **Test a decision** shows what a move would do before you m
 
 Pick the move, the amount and the holdings, then press **Test it**. The comparison gets **After the move** and **Change** columns, and the move appears as a dashed ring on the risk-versus-return chart, a dotted line in the walk-forward test and a line in the note under What could happen. Amounts are in dollars or percentage points, the same as your holdings. If you move more than you hold, the app moves all of it and says so. **Clear** removes the test; it's saved privately with your holdings in the Claude app. The test shows how the move would have done on past months, not a recommendation to make it.
 
+### Import from your brokerage
+
+Instead of typing, press **Import from your brokerage** and choose the positions file your brokerage lets you download, or paste its contents:
+
+- At Fidelity, Schwab, Vanguard and most other brokerages, open the page that lists your positions or holdings, look for **Download** or **Export**, and pick CSV.
+- Any sheet with a Symbol or Ticker column and a value column works (or shares and a price), and so do plain lines like `VTI 12000`.
+
+Portfolio Lab shows what it found first: each holding added up across accounts, cash (money market funds count as cash), anything it left out and why (options, bonds, CDs, pending activity), and which holdings aren't tickers in the app yet. Then choose **Use these holdings**, or **Use them and add the tickers**, which uses one Alpha Vantage request per new ticker. Holdings that aren't tickers yet keep their dollars but stay out of the comparison until you add them.
+
+The file is read on your device. Only symbols and dollar values are kept; account numbers and names never are. Importing replaces what you entered before and clears a decision you were testing. Import again whenever you want the numbers current.
+
+### Drift alert
+
+Under your holdings, **Drift alert** tells you when any holding's share is a set number of points (3, 5 or 10) or more from the optimized mix, biggest gap first, and when you last updated your holdings. It also appears in Since last month. Your holdings only change when you update or import them, so the alert is as current as they are. It marks a difference, not a signal to trade. Choose **Off** to hide it.
+
+## Stress tests
+
+**Stress tests** shows how today's weights would have come through three hard stretches: the 2008 financial crisis (November 2007 to February 2009), the early 2020 crash (January to March 2020) and 2022 (the full year). For the optimized mix, what you hold, a decision you're testing and SPY, it gives the return over the period, with dividends, and the lowest point along the way.
+
+- Weights are held the whole way and rebalanced every month, after your account fee if you entered one.
+- It uses month-end prices, so the worst day inside a month was lower than shown.
+- A column needs prices for every holding through the whole period. If a ticker is too new, the cell says which one.
+- Where a period falls inside the months your mix was picked from, the note says so: the mix had hindsight there.
+
+## Goals and today's dollars
+
+Under **What could happen**:
+
+- **Goal:** enter a target amount. Portfolio Lab shows the share of the 2,000 replays that reach it in your Years ahead, and the monthly amount that would reach it in half, 3 in 4 and 9 in 10 of them, starting from your Amount to invest. If you entered holdings, it also shows the share for what you hold. These are replays of past months, which lean optimistic, not a forecast.
+- **In today's dollars:** tick it and set **Inflation a year** (2.5% to start). Every outcome, what you put in and your goal are then in today's buying power. It's one rate for every year, and the monthly amounts aren't raised with inflation.
+
 ## Since last month and the monthly check-in
 
 Under your mix, **Since last month** compares your results with the newest saved results from an earlier month: each holding's weight then and now, biggest change first, the figures then and now, and which settings you changed in between, since part of a change can come from those. It also lists what each ticker returned last month, before any account fee. Before there's an earlier month to compare with, it shows last month's returns only.
