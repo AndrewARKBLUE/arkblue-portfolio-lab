@@ -1,5 +1,5 @@
 // Checks the app's helper functions for the request counter, the comparison with what you hold now,
-// and the spreadsheet export. They live in their own block of portfolio-lab.html, so they run here
+// testing a decision, and the spreadsheet export. They live in their own block of portfolio-lab.html, so they run here
 // without a browser.
 // Usage: node check_helpers.js
 const fs = require('fs');
@@ -40,6 +40,33 @@ const pc = H.holdWeights({ SPY: 50, AAPL: 40 }, 'pct', syms);
 check('percentages that add up to 90 are scaled to 100', near(pc.w[0], 50 / 90) && near(pc.w[1], 40 / 90) && pc.sum === 90 && pc.total === null, pc);
 check('nothing entered gives no comparison', H.holdWeights({}, 'usd', syms) === null && H.holdWeights({ SPY: -5, AAPL: 'abc' }, 'usd', syms) === null);
 
+// testing a decision
+const held = { SPY: 6000, AAPL: 2000, CASH: 2000 };
+const mv = H.applyDecision(held, 'usd', { kind: 'move', amount: 1000, from: 'SPY', to: 'QQQ' });
+check('a move takes money out of one holding and puts it in another', mv.hold.SPY === 5000 && mv.hold.QQQ === 1000 && mv.hold.AAPL === 2000 && mv.hold.CASH === 2000 && mv.amount === 1000 && mv.capped === false, mv);
+check('the holdings you entered are not changed', held.SPY === 6000 && !('QQQ' in held));
+const all = H.applyDecision(held, 'usd', { kind: 'move', amount: 9000, from: 'AAPL', to: 'TLT' });
+check('moving more than you hold moves all of it and says so', !('AAPL' in all.hold) && all.hold.TLT === 2000 && all.amount === 2000 && all.capped === true, all);
+const add = H.applyDecision(held, 'usd', { kind: 'add', amount: 5000, to: 'TLT' });
+check('adding new money grows the total', add.hold.TLT === 5000 && Object.values(add.hold).reduce((a, b) => a + b, 0) === 15000, add);
+const sell = H.applyDecision(held, 'usd', { kind: 'sell', amount: 3000, from: 'SPY' });
+check('selling moves the money to cash', sell.hold.SPY === 3000 && sell.hold.CASH === 5000, sell);
+const pts = H.applyDecision({ SPY: 60, AAPL: 40 }, 'pct', { kind: 'move', amount: 10, from: 'SPY', to: 'AAPL' });
+check('in percent, a move shifts percentage points', pts.hold.SPY === 50 && pts.hold.AAPL === 50, pts);
+const bad = [
+  [{ kind: 'add', amount: 10, to: 'SPY' }, 'pct', 'Adding new money needs your holdings in dollars.'],
+  [{ kind: 'move', amount: 0, from: 'SPY', to: 'QQQ' }, 'usd', 'Enter an amount.'],
+  [{ kind: 'move', amount: -5, from: 'SPY', to: 'QQQ' }, 'usd', 'Enter an amount.'],
+  [{ kind: 'move', amount: 100, from: 'TLT', to: 'QQQ' }, 'usd', "You don't hold any TLT above."],
+  [{ kind: 'move', amount: 100, from: 'SPY', to: 'SPY' }, 'usd', 'Pick two different holdings.'],
+  [{ kind: 'sell', amount: 100, from: 'CASH' }, 'usd', 'Pick two different holdings.'],
+  [{ kind: 'move', amount: 100, to: 'QQQ' }, 'usd', 'Pick what the money comes out of.'],
+  [{ kind: 'move', amount: 100, from: 'SPY' }, 'usd', 'Pick where the money goes.'],
+  [{ kind: 'add', amount: 100 }, 'usd', 'Pick where the new money goes.'],
+  [{ kind: 'buy', amount: 100, to: 'SPY' }, 'usd', 'Pick a kind of move.'],
+];
+check('a move that cannot be tested gets a plain reason', bad.every(([dd, u, msg]) => H.applyDecision(held, u, dd).error === msg), bad.map(([dd, u]) => H.applyDecision(held, u, dd).error));
+
 // spreadsheet text
 check('CSV quotes commas, quotes and line breaks', H.toCSV([['a,b', 'say "hi"', 'x\ny', 'plain']]) === '"a,b","say ""hi""","x\ny",plain\r\n');
 check('tab-separated text for pasting has no stray tabs', H.toTSV([['a\tb', 'c']]) === 'a b\tc\n');
@@ -62,6 +89,16 @@ check('weights are plain percentages and dollars plain numbers', aapl.join('|') 
 const loss = rows.find(r => r[0] === 'Avg loss, worst 5% of months');
 check('losses use an ordinary minus sign that spreadsheets read', loss.join('|') === 'Avg loss, worst 5% of months|-8.80%|-7.10%|-8.80%|-9.20%', loss);
 check('dollar results are whole numbers', rows.find(r => r[0] === 'Your settings')[1] === '174321' && rows.find(r => r[0] === 'Middle outcome')[1] === '120610');
+const odd = H.exportRows({ ...model, mix: [{ name: 'VNQ', opt: 0.08, hold: 0.070555 }] }).find(r => r[0] === 'VNQ');
+check('the difference is worked out from the rounded weights shown, so the columns add up', odd[3] === '7.06%' && odd[4] === '0.94%', odd);
+const withMove = H.exportRows({ ...model, after: { total: 10000 },
+  mix: [{ name: 'AAPL', opt: 0.3, hold: 0.2, after: 0.2 }, { name: 'SPY', opt: 0, hold: 0.6, after: 0.5 }, { name: 'QQQ', opt: 0, hold: 0, after: 0.1 }],
+  figures: [{ name: 'Expected yearly return', opt: 0.295, hold: 0.166, after: 0.17, eq: 0.215, spy: 0.159 }] });
+const mhead = withMove[withMove.findIndex(r => r[0] === 'Mix') + 1];
+check('with a decision, the mix adds After the move columns', mhead.join('|') === 'Holding|Optimized weight|Optimized dollars|What you hold|Difference (optimized minus held)|After the move|What you hold (dollars)|Optimized at the same total (dollars)|After the move (dollars)', mhead);
+check('after-the-move weights and dollars', withMove.find(r => r[0] === 'QQQ').join('|') === 'QQQ|0.00%|0|0.00%|0.00%|10.00%|0|0|1000', withMove.find(r => r[0] === 'QQQ'));
+const fhead = withMove[withMove.findIndex(r => r[0] === 'Figures (measured on the real months)') + 1];
+check('figures add an After the move column', fhead.join('|') === 'Measure|Optimized mix|What you hold|After the move|Equal weight|SPY' && withMove.find(r => r[0] === 'Expected yearly return').join('|') === 'Expected yearly return|29.50%|16.60%|17.00%|21.50%|15.90%', fhead);
 const noHold = H.exportRows({ ...model, hold: null, amount: 0, spy: false, bt: null, proj: null });
 check('without holdings, an amount, SPY, a test or a projection, those columns and sections are left out',
   noHold[noHold.findIndex(r => r[0] === 'Mix') + 1].join('|') === 'Holding|Optimized weight' && !noHold.some(r => /Walk-forward|could become/.test(r[0] || '')) && noHold.at(-1).length > 0, noHold);
@@ -70,4 +107,4 @@ if (failures.length) {
   console.error(`\nFAIL: ${failures.length} check(s) failed`);
   process.exit(1);
 }
-console.log('\nPASS: the counter, comparison and export helpers work as described');
+console.log('\nPASS: the counter, comparison, decision and export helpers work as described');

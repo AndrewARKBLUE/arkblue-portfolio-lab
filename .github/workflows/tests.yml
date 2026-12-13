@@ -39,9 +39,13 @@ jobs:
         working-directory: tests
         run: node check_page.js
 
-      - name: Check the counter, comparison and export helpers
+      - name: Check the counter, comparison, decision and export helpers
         working-directory: tests
         run: node check_helpers.js
+
+      - name: Check Ask Claude's rules and tools
+        working-directory: tests
+        run: node check_ask.js
 
       - name: Check the Claude Code price loader
         working-directory: tests

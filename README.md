@@ -27,10 +27,13 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 - **One risk dial.** Slide from "chase return" to "protect the downside", cap how much goes into any one holding, and optionally allow cash that earns the 3-month Treasury bill rate.
 - **Tested on data it never saw.** A walk-forward test re-picks the mix every 12 months using only earlier prices, then compares it with an equal split and the S&P 500 (SPY).
 - **A range, not a promise.** Enter an amount and a monthly addition to see a middle, rough and strong outcome from 2,000 replays of past months, over 1 to 20 years.
+- **Ask Claude about your mix.** Ask why your mix looks the way it does, or try a what-if: "What if I raise the risk dial to 70?" or "What if I move $5,000 from SPY to TLT?" Claude answers with numbers the app works out with its own tested math, explains the trade-offs, and never tells you what to buy or sell.
 - **Compare with what you hold now.** Type in your current holdings in dollars or percent, and see them beside the optimized mix: return, bad-month losses, swings, the walk-forward test and the outcome range, holding by holding. What you type is saved privately, even if you share the app.
+- **Test a decision before you make it.** Move money from one holding to another, add new money or sell to cash, and see your figures, the walk-forward test and the outcome range before and after the move, beside the optimized mix.
+- **Ask about it in any chat.** Each run's results are saved for Claude, so you can ask "How does my Portfolio Lab mix look?" in any chat. What you hold stays private, even from Claude there.
 - **Export to a spreadsheet.** Save your settings, mix, comparison, test and outcome range as a CSV file for Excel, Google Sheets or Numbers, or copy them as a table to paste.
 - **A counter for your free requests.** The app shows how many of Alpha Vantage's 25 free daily requests Portfolio Lab has used today, so you know how many tickers you can still add.
-- **Unlimited runs.** Every calculation happens in your browser, so you can re-run the mix, the test and the outcome range as often as you like, with no daily cap and no Claude messages used. Your free Alpha Vantage requests are spent only on loading new tickers and new months.
+- **Unlimited runs.** Every calculation happens in your browser, so you can re-run the mix, the test and the outcome range as often as you like, with no daily cap and no Claude usage. Your free Alpha Vantage requests are spent only on loading new tickers and new months, and your Claude usage only on questions you ask Claude.
 - **Stays current.** Prices, settings and saved runs are kept in your Claude account, and each finished month is added on its own.
 - **Works in Claude Code too.** There Claude saves real prices inside the page, and refreshes them whenever you ask.
 - **Private by design.** The math runs in your browser, the page loads nothing from other websites, and prices come through your own Alpha Vantage key.
@@ -49,9 +52,13 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 
 ![Middle, rough and strong outcomes for 10,000 dollars plus 200 dollars a month over 10 years, with a fan chart](docs/images/projection.png)
 
-**Compare with what you hold now.** Your current holdings measured on the same months as the optimized mix, side by side and holding by holding.
+**Ask Claude about your mix.** Tap a suggested question or type your own. Claude runs what-ifs with the app's own math and never changes your settings.
 
-![Example holdings of SPY, AAPL, TLT and cash compared with the optimized mix: expected return, average loss in the worst 5% of months, volatility, worst month and the walk-forward test, then each holding's weight in both mixes](docs/images/compare.png)
+![The Ask Claude panel with suggested questions such as why the mix is weighted this way and what happens if the risk dial goes up](docs/images/ask.png)
+
+**Compare with what you hold now, and test a decision.** Your current holdings measured on the same months as the optimized mix, side by side and holding by holding, with a move you're considering shown before and after.
+
+![Example holdings of SPY, AAPL, TLT and cash with a test of moving 2,000 dollars from SPY to GLD: expected return, average loss in the worst 5% of months, volatility, worst month and the walk-forward test for what you hold, after the move and the optimized mix, then each holding's weight in all three](docs/images/compare.png)
 
 <details>
 <summary><strong>On a phone</strong></summary>
@@ -76,11 +83,14 @@ The [setup guide](SETUP.md) covers each step, every setting and what each messag
 | --- | --- | --- |
 | Claude app | "Set up Portfolio Lab." | Claude publishes your own copy of the app and loads prices for the 10 starter tickers |
 | Claude app | "Update my Portfolio Lab." | Claude republishes the newest version over your copy; your prices, settings and saved runs carry over |
+| Claude app | "How does my Portfolio Lab mix look this month?" | Claude reads your app's latest saved results and explains them, including how the risk dial would change the mix |
+| Claude app | "I'm thinking of moving $5,000 from SPY into QQQ. What would that do?" | Claude shows how the move relates to your current mix and points you to Test a decision, which measures it on your own holdings |
+| In the app | Ask Claude: "What if I raise the risk dial to 70?" | Claude runs the optimizer with that setting, without changing yours, and compares the two |
 | Claude Code | "Set up Portfolio Lab with VOO, QQQ, TLT and GLD." | The built-in tool builds `portfolio-lab.html` with real prices for those four funds |
 | Claude Code | "Add TSLA and remove XOM in Portfolio Lab." | The tool changes the list and downloads only the new ticker |
 | Claude Code | "Refresh Portfolio Lab." | The tool downloads any new months and rebuilds the page |
 
-In the Claude app, you add and remove tickers in the app itself, with the **Add** box or **Find by name**.
+In the Claude app, you add and remove tickers in the app itself, with the **Add** box or **Find by name**. Claude explains and compares; it never tells you what to buy, sell or hold.
 
 ## Use it in Claude Code
 
@@ -147,7 +157,9 @@ Without a key or without Python, Claude saves the page with no prices in it. It 
 | Cash earns the 3-month Treasury bill rate | Yes | Yes | No, cash earns 0% |
 | Add a ticker | In the app, by symbol or company name | Ask Claude Code | Paste its prices |
 | New months | Added automatically | Ask Claude Code to refresh | Paste again |
-| Compare with what you hold now | Yes, saved privately | Yes, cleared when you close the page | Yes, cleared when you close the page |
+| Compare with what you hold now, and test a decision | Yes, saved privately | Yes, cleared when you close the page | Yes, cleared when you close the page |
+| Ask Claude in the app | Yes | No | No |
+| Ask about your results in any chat | Yes, from the results the app saves | Ask in Claude Code | No |
 | Export to a spreadsheet | Yes, as a CSV file or a copied table | Yes | Yes |
 | Free-request counter | Requests the app used today | Requests Claude Code used for this folder today | No, it makes no requests |
 | Keeps settings and saved runs | Yes | No, settings reset when you reopen it | No, everything clears when you reopen it |
@@ -209,10 +221,11 @@ The [tests](tests/) compare the in-browser optimizer with [CVXPY](https://www.cv
 The full [privacy policy](PRIVACY.md) explains what is collected, how it's used and how long it's kept. In short: Portfolio Lab collects nothing for its developer.
 
 - **What it sends:** ticker symbols, company-name searches and a request for 3-month Treasury yields go to Alpha Vantage through **your own** Alpha Vantage connector, using your key. In Claude Code, or when you run the page builder yourself, they go with your key to Alpha Vantage's own MCP server (`mcp.alphavantage.co`), the server behind that connector, over HTTPS. Nothing is sent to the plugin's author or anyone else.
-- **What it stores:** settings, monthly prices, Treasury rates, saved runs and the last price-loading error stay in your artifact's own storage in your Claude account. Dollar amounts you type stay there too. What you hold now and today's request count are kept in a private part of that storage that only you can read, even if you share the app. In Claude Code, prices and today's request count are saved in `portfolio-lab.html` and `portfolio-lab-data.json` in your folder. A spreadsheet export is a file saved on your own device.
+- **What it stores:** settings, monthly prices, Treasury rates, saved runs, the last price-loading error, and the latest results with one snapshot a month (so Claude can answer questions in a chat) stay in your artifact's own storage in your Claude account. Dollar amounts you type stay there too. What you hold now, a decision you're testing and today's request count are kept in a private part of that storage that only you can read, even if you share the app; the saved results never include them. In Claude Code, prices and today's request count are saved in `portfolio-lab.html` and `portfolio-lab-data.json` in your folder. A spreadsheet export is a file saved on your own device.
+- **Ask Claude:** when you ask a question in the app, it goes to Claude on your own account with the app's current results, including what you hold and a decision you're testing if you entered them, so Claude can answer about them. It's handled like any message you send Claude, and each question uses your Claude usage. Nothing goes to the plugin's author.
 - **Your key:** in the Claude app the connector holds it. In Claude Code it's saved in the plugin's masked setting, in your system's secure storage. When you run the page builder yourself, you type it at a hidden prompt. It's sent only to Alpha Vantage, never printed or saved by Portfolio Lab, and never appears in the chat.
 - **What the page loads:** nothing from other websites. The optimizer library (javascript-lp-solver 0.4.24) is stored inside the page, and the text uses fonts already on your device. The only requests that leave the page are the Alpha Vantage calls above, made through your connector.
-- **What the plugin runs:** in the Claude app, the skill reads the bundled HTML file, sets the name of your Alpha Vantage connector in it, publishes it as an artifact and declares the page's permissions: its storage, your Alpha Vantage connector (three price tools), who is viewing (to keep your holdings private), file downloads for the spreadsheet export, and the desktop-app install button. It runs no commands there. In Claude Code, the plugin's built-in tool (`skills/portfolio-lab/scripts/mcp_server.py`, a local MCP server) runs the page builder `build_offline_page.py`, which writes two files to your project folder. Its only network destination is `mcp.alphavantage.co`, declared in the plugin's manifest. The plugin never installs anything. If you install certifi yourself to fix a certificate error on Windows, the page builder uses its list of trusted certificates too.
+- **What the plugin runs:** in the Claude app, the skill reads the bundled HTML file, sets the name of your Alpha Vantage connector in it, publishes it as an artifact and declares the page's permissions: its storage, your Alpha Vantage connector (three price tools), who is viewing (to keep your holdings private), file downloads for the spreadsheet export, asking Claude (for Ask Claude, which asks your permission the first time), and the desktop-app install button. It runs no commands there. In Claude Code, the plugin's built-in tool (`skills/portfolio-lab/scripts/mcp_server.py`, a local MCP server) runs the page builder `build_offline_page.py`, which writes two files to your project folder. Its only network destination is `mcp.alphavantage.co`, declared in the plugin's manifest. The plugin never installs anything. If you install certifi yourself to fix a certificate error on Windows, the page builder uses its list of trusted certificates too.
 
 ## Limits
 
@@ -220,6 +233,7 @@ The full [privacy policy](PRIVACY.md) explains what is collected, how it's used 
 - The app uses monthly prices and only the months that all your tickers share, so a young ticker shortens the history for the whole mix.
 - Prices outside the US stay in their own currency.
 - Results are before taxes, fees and inflation.
+- Ask Claude can make mistakes. Its numbers come from the app, but check anything important on screen before you act on it.
 
 ## FAQ
 
@@ -238,8 +252,14 @@ As many as you like. Changing any setting re-picks the mix and reruns the test a
 
 With the maximum of 20 tickers, the monthly update takes 21 requests, which still fits in one day's free limit. The app shows how many requests it has used today under the ticker list.
 
+**Does it tell me what to buy?**
+No. It shows the mix that did best in the past for the downside risk you pick, and how a move you're considering would have changed your figures. Ask Claude explains and compares the numbers, but it never tells you to buy, sell or hold anything. The decision is yours, and a licensed financial advisor can advise on your own situation.
+
+**Does Ask Claude cost anything?**
+Each question uses your Claude plan's usage, like a message in a chat. The first time, Claude asks whether Portfolio Lab may use Claude. Everything else in the app, including Test a decision, runs in your browser and uses none.
+
 **Is what I hold now private?**
-Yes. In the Claude app, the holdings you enter are saved in a private part of the app's storage that only you can read, even if you share the app with others. They never leave your account. In Claude Code's page they aren't saved at all.
+Yes. In the Claude app, the holdings you enter are saved in a private part of the app's storage that only you can read, even if you share the app with others, and even Claude can't read them from a chat. They go to Claude only with a question you ask in the app, on your own account, so it can answer about them. In Claude Code's page they aren't saved at all.
 
 **Does it work without an Alpha Vantage key?**
 Only as the [basic version](#basic-version): it works with monthly prices you paste from a spreadsheet, without live prices, search by company name, Treasury rates for cash or monthly updates. Setup explains how to get a free key. To try every chart right away, open **Prices and method** in the app and paste the made-up prices in [sample-prices.csv](docs/sample-prices.csv).

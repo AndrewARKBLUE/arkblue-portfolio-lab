@@ -1,17 +1,18 @@
 # Privacy policy
 
-**Portfolio Lab** · Effective December 11, 2026 · Maintained by Andrew Choma ([@AndrewARKBLUE](https://github.com/AndrewARKBLUE))
+**Portfolio Lab** · Effective December 13, 2026 · Maintained by Andrew Choma ([@AndrewARKBLUE](https://github.com/AndrewARKBLUE))
 
-Portfolio Lab collects nothing for its developer. It has no server of its own, no analytics and no tracking. Everything it saves stays in your own Claude account or on your own computer, and the only outside service it talks to is Alpha Vantage, for market data, with your own key.
+Portfolio Lab collects nothing for its developer. It has no server of its own, no analytics and no tracking. Everything it saves stays in your own Claude account or on your own computer, and the only outside service it talks to is Alpha Vantage, for market data, with your own key. When you use Ask Claude, your questions go to Claude on your own account.
 
 ## What Portfolio Lab saves, and where
 
 | Where you use it | What is saved | Where it lives |
 | --- | --- | --- |
 | Claude app (web or desktop) | Your settings, tickers, the dollar amounts you type, saved runs, monthly prices, Treasury bill rates, and the last price-loading error message | The storage of your own Portfolio Lab artifact, in your Claude account |
-| Claude app (web or desktop) | What you hold now, if you enter it under Compare, and the number of Alpha Vantage requests the app made today | A private part of that storage that only you can read, even if you share the app |
+| Claude app (web or desktop) | The latest results (mix, figures, walk-forward test, outcome range and the mix at five risk-dial settings) and one snapshot of them a month, kept up to 36 months, so Claude can answer questions about them in a chat. They never include what you hold | The same storage |
+| Claude app (web or desktop) | What you hold now and a decision you're testing, if you enter them under Compare, and the number of Alpha Vantage requests the app made today | A private part of that storage that only you can read, even if you share the app |
 | Claude Code | Your tickers, the monthly prices and Treasury bill rates for them, and the number of Alpha Vantage requests made today | Two files in your project folder: `portfolio-lab.html` and `portfolio-lab-data.json` |
-| Claude Code's page | What you hold now, if you enter it under Compare | Nowhere: it's cleared when you close the page |
+| Claude Code's page | What you hold now and a decision you're testing, if you enter them under Compare | Nowhere: they're cleared when you close the page |
 | Any version | A spreadsheet export, if you make one | A CSV file saved on your own device, or text you copy |
 | Claude Code | Your Alpha Vantage API key, if you save it in the plugin's settings | Claude Code's secure storage on your computer, such as the Keychain on a Mac |
 | Run without Claude | Your tickers and their prices | The same two files, wherever you choose |
@@ -27,11 +28,13 @@ The developer never receives any of this.
 
   Alpha Vantage handles this data under its own [privacy policy](https://www.alphavantage.co/privacy/) and [terms](https://www.alphavantage.co/terms_of_service/).
 - **Anthropic** runs the Claude app and Claude Code, where the plugin runs. What you do in Claude is covered by Anthropic's own privacy policy.
+  - **Ask Claude:** when you ask a question in the app, the question goes to Claude on your own account with the app's current results, including what you hold and a decision you're testing if you entered them, so Claude can answer about them. The first time, Claude asks whether the app may use Claude. Each question uses your Claude usage and is handled like any message you send Claude.
+  - **In a chat:** when you ask Claude about your Portfolio Lab results, it reads the saved results described above from your artifact. It can't read what you hold.
 - **No one else.** The app's page loads nothing from other websites: its optimizer library is stored inside it, and it uses fonts already on your device.
 
 ## How long data is kept
 
-Portfolio Lab keeps nothing itself. Data in your artifact stays until you delete the artifact. Files in your folder stay until you delete them. A key in Claude Code's settings stays until you clear it there or uninstall the plugin.
+Portfolio Lab keeps nothing itself. Data in your artifact stays until you delete the artifact; the app keeps the latest 36 monthly snapshots and removes older ones. Files in your folder stay until you delete them. A key in Claude Code's settings stays until you clear it there or uninstall the plugin.
 
 ## Your API key
 

@@ -4,9 +4,9 @@
 
 Portfolio Lab is a free Claude plugin that builds you a personal portfolio app: pick any stocks or ETFs, turn a risk dial, and it finds the mix with the best return for the downside risk you choose. It uses the Mean-CVaR method from NVIDIA's Quantitative Portfolio Optimization example, solved in your browser, on monthly prices from your own Alpha Vantage account.
 
-The app shows your mix in dollars, a range of possible outcomes, a risk-versus-return chart and a walk-forward backtest against an equal split and the S&P 500. You can compare the mix with what you hold now and export your results to a spreadsheet. It saves your settings and runs, adds each new month of prices by itself, and shows how many of your free Alpha Vantage requests it has used today.
+The app shows your mix in dollars, a range of possible outcomes, a risk-versus-return chart and a walk-forward backtest against an equal split and the S&P 500. You can ask Claude about your mix inside the app, compare the mix with what you hold now, test a decision before you make it, and export your results to a spreadsheet. It saves your settings and runs, adds each new month of prices by itself, and shows how many of your free Alpha Vantage requests it has used today.
 
-You can run it as often as you like. Every calculation happens in your browser, with no daily cap and no Claude messages used; your free Alpha Vantage requests go only to loading new tickers and new months.
+You can run it as often as you like. Every calculation happens in your browser, with no daily cap and no Claude usage; your free Alpha Vantage requests go only to loading new tickers and new months, and your Claude usage only to questions you ask Claude.
 
 **What you need**
 
@@ -51,7 +51,7 @@ If you prefer, you can add it as a custom connector instead with the URL `https:
 3. Open it. When Claude asks whether the app may use Alpha Vantage, choose **Allow**.
 4. The first load uses about 11 Alpha Vantage requests (10 starter tickers plus Treasury bill rates) and takes about 15 seconds. The line under the big numbers shows progress, then "Prices through" the latest finished month.
 
-After that, prices are saved, and each finished month is added automatically whenever the app is open, at one request per ticker per month. In the Claude desktop app, **Install as desktop app** gives Portfolio Lab its own window and icon. To get a newer version of the app later, ask Claude: **Update my Portfolio Lab.** Your saved prices, settings and runs carry over.
+After that, prices are saved, and each finished month is added automatically whenever the app is open, at one request per ticker per month. Each time a run finishes, the app saves its results so you can ask about them in any chat (see [Ask Claude](#ask-claude)). In the Claude desktop app, **Install as desktop app** gives Portfolio Lab its own window and icon. To get a newer version of the app later, ask Claude: **Update my Portfolio Lab.** Your saved prices, settings and runs carry over.
 
 ## Using Portfolio Lab in Claude Code
 
@@ -91,6 +91,27 @@ What to know:
 - Each ticker needs at least 2 years of monthly prices. The app uses only the months that all your tickers share, so one recent listing shortens the history for the whole mix. The walk-forward test needs 7 shared years.
 - Each new ticker uses one Alpha Vantage request. The line under the ticker list shows how many of your 25 free daily requests Portfolio Lab has used today.
 
+## Ask Claude
+
+**Ask Claude about your mix**, under your mix, answers questions about your results. Tap a suggested question or type your own, such as:
+
+- Why is my mix weighted this way?
+- What if I raise the risk dial to 70?
+- What if I cap any one holding at 20%, or allow 10% cash?
+- What if I move $5,000 from SPY to TLT?
+- What changed since last month?
+
+Claude answers with numbers the app works out with its own math: it can rerun the optimizer with other settings or measure a change to your holdings, without changing your own settings. It explains what the numbers show and the trade-offs, but it never tells you what to buy, sell or hold.
+
+- The first time, Claude asks whether Portfolio Lab may use Claude. Choose **Allow** to use Ask Claude.
+- Each question uses your Claude plan's usage, like a message in a chat. Answers that run what-ifs can take up to a minute; **Stop** ends one.
+- Claude can make mistakes. Check important numbers on screen before you act on them.
+- If the app says Ask Claude isn't turned on, your copy is older than this feature: ask Claude to **Update my Portfolio Lab**.
+
+**In any chat**, you can also ask things like "How does my Portfolio Lab mix look this month?" Claude reads the results the app saved: the mix, its figures, the walk-forward test, the outcome range, and the mix at five risk-dial settings. What you hold is private even from Claude there, so for questions about your own holdings, use Compare and Test a decision, or Ask Claude, in the app.
+
+Ask Claude works only in the Claude app. Claude Code's page has everything else, including Compare and Test a decision.
+
 ## Compare with what you hold now
 
 Under **Compare with what you hold now**, type what you hold today in any of your tickers and in cash, in dollars or percent (pick under **Enter as**). Portfolio Lab measures it on the same past months as the optimized mix and shows the two side by side: expected yearly return, average loss in the worst 5% of months, yearly swings, worst month and the walk-forward test, then each holding's weight in both. What you hold also appears as an orange ring on the risk-versus-return chart, as a dashed line in the walk-forward test, and in the note under What could happen.
@@ -100,9 +121,21 @@ Under **Compare with what you hold now**, type what you hold today in any of you
 - In the Claude app, what you enter is saved in a private part of the app's storage that only you can read, even if you share the app. In Claude Code's page it's cleared when you close the page.
 - The comparison shows the difference between the two mixes, not a recommendation to trade. Selling can mean taxes and fees.
 
+### Test a decision
+
+Under what you hold, **Test a decision** shows what a move would do before you make it:
+
+| Move | What it does |
+| --- | --- |
+| Move money | Takes an amount out of one holding and puts it into another ticker or cash |
+| Add new money | Adds an amount to one ticker or cash. Your holdings must be in dollars |
+| Sell to cash | Takes an amount out of one holding and keeps it as cash |
+
+Pick the move, the amount and the holdings, then press **Test it**. The comparison gets **After the move** and **Change** columns, and the move appears as a dashed ring on the risk-versus-return chart, a dotted line in the walk-forward test and a line in the note under What could happen. Amounts are in dollars or percentage points, the same as your holdings. If you move more than you hold, the app moves all of it and says so. **Clear** removes the test; it's saved privately with your holdings in the Claude app. The test shows how the move would have done on past months, not a recommendation to make it.
+
 ## Export to a spreadsheet
 
-Under your mix, **Export to spreadsheet** saves a CSV file with your settings, the mix, the comparison with what you hold, the figures, the walk-forward test and the outcome range. It opens in Excel, Google Sheets or Numbers. In the Claude app, Claude asks you to confirm the download. **Copy as table** copies the same results so you can paste them straight into a spreadsheet.
+Under your mix, **Export to spreadsheet** saves a CSV file with your settings, the mix, the comparison with what you hold and a decision you're testing, the figures, the walk-forward test and the outcome range. It opens in Excel, Google Sheets or Numbers. In the Claude app, Claude asks you to confirm the download. **Copy as table** copies the same results so you can paste them straight into a spreadsheet.
 
 If the app says downloads aren't turned on, your copy is older than this feature: ask Claude to **Update my Portfolio Lab**.
 
@@ -133,7 +166,10 @@ Alpha Vantage's free plan allows about 25 requests a day and 1 request per secon
 | Less than 2 years of monthly prices | The ticker is too new | Choose an older ticker or wait |
 | Needs at least 7 years of prices shared by all your tickers | A young ticker is shortening the shared history | Remove it to see the walk-forward test |
 | Connectors are not available in this view | The page was opened outside the Claude app | Open it in Claude on the web or desktop, or paste monthly prices under Prices and method |
+| Ask Claude isn't turned on for this copy of the app | Your copy is older than Ask Claude | Ask Claude to **Update my Portfolio Lab**, then reopen it |
+| Ask Claude is off because Portfolio Lab wasn't allowed to use Claude | You declined the app's request to use Claude | Reopen the app and choose Allow when asked |
+| You've reached your Claude usage limit for now | Your Claude plan's usage limit was reached | Try again later; the rest of the app keeps working |
 
 ## Disclaimer
 
-Portfolio Lab is an educational tool, not investment advice. Its results come from past prices, and past returns don't predict future ones. It never tells you what to buy or sell. Check any decision with a licensed financial advisor.
+Portfolio Lab is an educational tool, not investment advice. Its results come from past prices, and past returns don't predict future ones. It never tells you what to buy, sell or hold. Check any decision with a licensed financial advisor.

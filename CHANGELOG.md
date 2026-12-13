@@ -2,6 +2,16 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-13
+
+Portfolio Lab now helps you think through an investment decision with Claude.
+
+- **Ask Claude about your mix.** A new panel in the app answers questions about your results, with suggested questions to start. Claude reruns the optimizer with other settings or measures a change to your holdings using the app's own math, without changing your settings, and explains the trade-offs. Its ground rules keep it to explaining and comparing: it never tells you what to buy, sell or hold, says past results don't predict future returns, and mentions taxes and fees when a move involves selling. Each question uses your Claude usage; the first asks your permission. The skill now declares `sample` for this, and declares it before republishing an older copy
+- **Test a decision.** Under Compare, try moving money between holdings, adding new money or selling to cash, and see your figures, the walk-forward test and the outcome range before and after, beside the optimized mix, on the charts and in the spreadsheet export. The test is saved privately with your holdings
+- **Ask about it in any chat.** Each run's results are saved in the app's storage (latest results, the mix at five risk-dial settings and a monthly snapshot, kept up to 36 months), and the skill tells Claude how to read them and answer from them, and when to suggest Portfolio Lab while you weigh a decision. What you hold is never included
+- The skill's description now covers questions about Portfolio Lab's results and weighing an investment decision about stocks or ETFs
+- New check of Ask Claude's ground rules, tools and saved results, run on every push; the helper check now covers testing a decision. The optimizer's math is unchanged
+
 ## [1.2.0] - 2026-12-11
 
 Three new features.

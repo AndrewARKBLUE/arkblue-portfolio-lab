@@ -1,6 +1,6 @@
 ---
 name: portfolio-lab
-description: Build, refresh or update the user's Portfolio Lab app, a personal portfolio optimizer that runs as a Claude artifact on their own Alpha Vantage connector, or as a page with saved prices in Claude Code. Use when the user asks to set up, open, build, rebuild, refresh or update Portfolio Lab, add or remove its tickers, or wants a tool that finds the best mix of their stocks or ETFs for a chosen level of risk, compares a portfolio with the S&P 500 or with what they hold now, projects what an amount could grow to, or exports those results to a spreadsheet.
+description: Build, refresh, update or use the user's Portfolio Lab app, a personal portfolio optimizer that runs as a Claude artifact on their own Alpha Vantage connector, or as a page with saved prices in Claude Code. Use when the user asks to set up, open, build, refresh or update Portfolio Lab, add or remove its tickers, or asks about its results; when they want a tool that finds the best mix of their stocks or ETFs for a chosen level of risk, compares a portfolio with the S&P 500 or with what they hold now, projects what an amount could grow to, or exports results to a spreadsheet; or when they are weighing an investment decision about stocks or ETFs (buying, selling, moving money between holdings, adding new money or rebalancing) and want to see how it would change their risk and return.
 ---
 
 # Portfolio Lab
@@ -22,7 +22,7 @@ Read `assets/portfolio-lab.html` in full. It contains exactly one line `const AV
 
 ## 3. Publish it as an artifact
 
-Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` with the icon word `chart`. Then declare the page's capabilities, replacing `<NAME>` with the connector's display name. `user` keeps what the user holds now in a private part of the storage, and `downloads` lets them save the spreadsheet export:
+Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` with the icon word `chart`. Then declare the page's capabilities, replacing `<NAME>` with the connector's display name. `user` keeps what the user holds now in a private part of the storage, `downloads` lets them save the spreadsheet export, and `sample` lets them ask Claude about their results inside the app:
 
 ```json
 {
@@ -30,6 +30,7 @@ Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` 
   "user": {},
   "desktop": {},
   "downloads": true,
+  "sample": {},
   "mcp": {
     "servers": [
       {
@@ -41,7 +42,7 @@ Use your Artifact tool to publish the file as a new page titled `Portfolio Lab` 
 }
 ```
 
-If the user already has a Portfolio Lab artifact (list their artifacts and look for that title), update it instead of making a second one: first declare the capabilities above on it (an older copy may lack `downloads`), then republish the new file over it with its current version. Their saved prices, settings, runs and holdings live in that artifact's storage and carry over.
+If the user already has a Portfolio Lab artifact (list their artifacts and look for that title), update it instead of making a second one: first declare the capabilities above on it (an older copy may lack `downloads` or `sample`), then republish the new file over it with its current version. Their saved prices, settings, runs and holdings live in that artifact's storage and carry over.
 
 ## 4. Tell the user how to start
 
@@ -52,8 +53,30 @@ Keep it short:
 3. Add any stock or ETF with the Add box, or type a company name and press Find by name. Up to 20 tickers.
 4. The free Alpha Vantage plan allows about 25 requests a day and 1 per second, so add new tickers a few at a time.
 5. The line under the ticker list shows how many of the 25 free requests Portfolio Lab has used today.
-6. Under Compare with what you hold now, they can enter their current holdings to see them beside the optimized mix; what they enter is saved privately. Export to spreadsheet saves the results as a CSV file, after Claude asks them to confirm the download.
-7. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
+6. Ask Claude about your mix: they can ask why the mix looks the way it does or try a what-if, and Claude answers with numbers the app works out. The first question asks whether the app may use Claude; each question uses their Claude usage.
+7. Under Compare with what you hold now, they can enter their current holdings to see them beside the optimized mix, and Test a decision shows how a move (moving money, adding new money or selling to cash) would change their figures before they make it. What they enter is saved privately. Export to spreadsheet saves the results as a CSV file, after Claude asks them to confirm the download.
+8. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
+
+## Questions in a chat, and investment decisions
+
+Each time the app finishes a run, it saves its results in its own storage so you can answer questions in any chat: `results/latest` (settings, the months used, the mix, its figures beside an equal split and SPY, each ticker's figures, the walk-forward test, the outcome range and a risk ladder: the mix and figures at risk dial 0, 25, 50, 75 and 100), plus one snapshot a month in `history/<YYYY-MM>`. Saved runs are in `runs` and the settings in `settings/main`.
+
+**When the user asks about their Portfolio Lab results,** find their Portfolio Lab artifact (list their artifacts and look for that title) and read `results/latest` with the Artifact tool's database reading (`read_db`; on some setups `db_get`, `db_list` or `db_query` with the artifact's slug). Answer from those numbers only:
+
+- Fractions are decimals (0.125 is 12.5%). Say which months the numbers come from (`months_used`), and if `month_of_prices` is more than a month or two old, say that opening the app adds the newer months.
+- The optimized mix's figures are measured on the same months it was picked from, so they flatter it. The walk-forward test, which never sees the months it is tested on, is the fairer check: point to it when you compare.
+- For "what if I raise or lower the risk dial", use the risk ladder. For questions about change over time, compare the `history` snapshots.
+- Don't work out a new mix or new figures yourself, and don't estimate. For any other what-if, a different ticker list or limits, send them to Ask Claude in the app, which runs the app's own math.
+- Reading is all you do from a chat. Don't write to the app's storage.
+- What the user holds is private to them, even from you, so you can't read it. For anything about their own holdings, point them to Compare and Test a decision, or Ask Claude, in the app.
+
+**When the user is weighing an investment decision** about stocks or ETFs (buying, selling, moving money between holdings, adding new money, rebalancing):
+
+1. Help with the question as usual, then offer to look at it in Portfolio Lab. If they have it, read `results/latest` and show how the decision relates to their current mix and figures. For the effect on their own holdings, tell them to enter what they hold under Compare and use Test a decision; it shows the figures, the walk-forward test and the outcome range before and after the move, beside the optimized mix.
+2. If they don't have Portfolio Lab yet, offer to set it up (steps 1 to 4, or **In Claude Code** below).
+3. Describe what the numbers show and the trade-offs. Don't tell them to buy, sell or hold anything, and don't say a move is right for them. Say that past results don't predict future returns, that selling can mean taxes and fees, and that a licensed financial advisor can advise on their own situation.
+
+In Claude Code, the page with saved prices has Compare and Test a decision too, but no Ask Claude and no saved results for a chat. Answer questions there from what `build_page` reported, or have the user open the page.
 
 ## In Claude Code
 
@@ -75,10 +98,10 @@ Here the app becomes a page file with real prices saved inside it: `portfolio-la
 
 **Basic version, with no key or no Python:** copy `assets/portfolio-lab.html` to `portfolio-lab.html` in the project folder. It opens in a browser and works with monthly prices pasted from a spreadsheet, but it can't load prices, look up tickers or keep anything between visits.
 
-What the page with saved prices does on its own: everything in the app's math (the mix, risk-versus-return chart, walk-forward test and outcome range, all settings) using the saved prices, plus the comparison with what the user holds now (not saved there) and the spreadsheet export. It can't load new prices or look up tickers by name; for those it tells the user to ask Claude Code. Settings reset when the page is reopened.
+What the page with saved prices does on its own: everything in the app's math (the mix, risk-versus-return chart, walk-forward test and outcome range, all settings) using the saved prices, plus the comparison with what the user holds now and Test a decision (neither saved there) and the spreadsheet export. Ask Claude needs the Claude app. It can't load new prices or look up tickers by name; for those it tells the user to ask Claude Code. Settings reset when the page is reopened.
 
 ## Ground rules
 
-- Portfolio Lab is an educational tool. Its numbers come from past prices and are not predictions. Do not tell the user what to buy or sell, and do not turn its results into personal investment advice; say they can check decisions with a licensed advisor.
+- Portfolio Lab is an educational tool. Its numbers come from past prices and are not predictions. Do not tell the user what to buy, sell or hold, and do not turn its results into personal investment advice; say they can check decisions with a licensed financial advisor.
 - Never ask for, type, print or store the user's Alpha Vantage key. In the Claude app the connector holds it. In Claude Code it lives in the plugin's masked setting, and only the built-in tool reads it; when the user runs the page builder themselves, they type it at a hidden prompt. Do not read environment variables, settings or credential files to find a key.
 - If the user wants a different look, more tickers or a new feature, edit the page carefully and keep the optimizer functions (`cvarHist`, `riskScale`, `solve`, `genScen`, `backtest`) unchanged unless they ask for a change to the method.
