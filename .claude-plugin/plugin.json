@@ -1,7 +1,7 @@
 {
   "name": "arkblue-portfolio-lab",
   "displayName": "Portfolio Lab",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Builds you a personal portfolio app inside Claude. Pick any stocks or ETFs, set how much downside you can stomach, and get the mix with the best return for that risk using the Mean-CVaR method from NVIDIA's portfolio optimization developer example, with dollar amounts, an outcome range and a walk-forward backtest. Ask Claude about your mix, test a decision against what you hold before you make it, and ask about your results in any chat. Uses your own free Alpha Vantage key through Alpha Vantage's connector; in Claude Code it saves real prices inside a page you open in your browser.",
   "author": {
     "name": "Andrew Choma",

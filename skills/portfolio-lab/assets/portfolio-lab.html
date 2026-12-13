@@ -126,6 +126,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
   <h2>Ask Claude about your mix</h2>
   <p class="lead">Ask why your mix looks the way it does, or try a what-if before you decide. Claude answers with numbers this app works out from your prices and settings, and explains the trade-offs. It won't tell you what to buy, sell or hold; that decision stays yours.</p>
   <div class="sug" id="asksug"></div>
+  <div class="row" id="askbar" style="margin-top:16px" hidden><button class="btn" id="asktog" type="button" aria-controls="asklog" aria-expanded="true">Hide conversation</button></div>
   <div id="asklog" aria-live="polite"></div>
   <form id="askf"><textarea id="askq" rows="2" aria-label="Your question for Claude" placeholder="For example: what if I raise the risk dial to 70?"></textarea><button class="btn pri" id="askgo" type="submit">Ask</button><button class="btn" id="askstop" type="button" hidden>Stop</button></form>
   <p class="note" id="asknote" style="max-width:80ch">Each question uses your Claude usage. Claude can make mistakes, so check important numbers in the app. Educational, not investment advice.</p>
@@ -314,7 +315,7 @@ let uid=null,dls=null,hold={},holdUnit='usd',holdT=0,holdSaveT=0,holdKey='';
 const priv=k=>'data/users/'+uid+'/'+k;
 const usage={day:'',n:0};let usageW=Promise.resolve();
 let dec=null,decSync=false;   /* the decision being tested: {kind,amount,from,to}; decSync puts a saved one back once the lists are filled */
-const APPV='1.3.0';
+const APPV='1.3.1';
 let smp=null,smpState='pending',smpTools=false,smpOff='',askMsgs=[],askCtl=null,askStopped=false,resT=0,resW=Promise.resolve(),resLast='';
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const curMon=()=>ym(new Date()),prevMon=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ym(d)};
@@ -896,6 +897,13 @@ $('#asksug').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#askf').addEventListener('submit',e=>{e.preventDefault();ask($('#askq').value)});
 $('#askq').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask($('#askq').value)}});
 $('#askstop').addEventListener('click',()=>{if(askCtl){askStopped=true;askCtl.abort()}});
+/* Hide conversation folds the questions and answers away so the page is easier to scroll; a new question shows them again */
+function renderAskBar(){
+  const log=$('#asklog'),n=log.querySelectorAll('.qa-q').length,open=!log.hidden,b=$('#asktog');
+  $('#askbar').hidden=!n;b.setAttribute('aria-expanded',String(open));
+  b.textContent=open?'Hide conversation':`Show conversation (${n} question${n===1?'':'s'})`;
+}
+$('#asktog').addEventListener('click',()=>{const log=$('#asklog');log.hidden=!log.hidden;renderAskBar()});
 function askPrompt(){
   return ASK_SYS+(smpTools?'':"\n\nWhat-if tools aren't available here, so answer only from the results below. If the person asks for a what-if, say they can try it with the app's own controls, or ask again in the Claude app.")
     +'\n\nThe app\'s results right now (JSON):\n'+JSON.stringify(toolResultsNow())}
@@ -914,7 +922,7 @@ async function ask(q){
   q=String(q||'').trim().slice(0,2000);if(!q||askCtl||!smp)return;
   if(!last){$('#asknote').textContent="Your mix isn't ready yet. Ask once the app shows your best mix.";return}
   const log=$('#asklog'),qd=document.createElement('div'),ad=document.createElement('div'),at=document.createElement('span'),wk=document.createElement('span');
-  qd.className='qa-q';qd.textContent=q;ad.className='qa-a';at.textContent='Thinking…';wk.className='note work';ad.append(at,wk);log.append(qd,ad);
+  qd.className='qa-q';qd.textContent=q;ad.className='qa-a';at.textContent='Thinking…';wk.className='note work';ad.append(at,wk);log.append(qd,ad);log.hidden=false;renderAskBar();
   $('#askq').value='';
   const input=[{role:'user',content:askPrompt()},...askMsgs.slice(-6).map(m=>({...m})),{role:'user',content:q}];
   askCtl=new AbortController();askStopped=false;$('#askstop').hidden=false;renderAskAvail();

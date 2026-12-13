@@ -2,6 +2,10 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-13
+
+- **Hide conversation.** Once you've asked Claude something, a **Hide conversation** button folds your questions and Claude's answers away, so the rest of the app is easier to scroll. **Show conversation** brings them back, with a count of your questions, and asking a new question shows them again. Hiding doesn't clear anything: Claude still remembers the conversation
+
 ## [1.3.0] - 2026-12-13
 
 Portfolio Lab now helps you think through an investment decision with Claude.

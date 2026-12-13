@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_offline_page as loader  # noqa: E402
 
-SERVER = {'name': 'portfolio-lab', 'version': '1.3.0'}
+SERVER = {'name': 'portfolio-lab', 'version': '1.3.1'}
 VERSIONS = ('2025-06-18', '2025-03-26', '2024-11-05')
 
 TOOLS = [

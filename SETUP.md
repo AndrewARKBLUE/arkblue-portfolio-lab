@@ -105,6 +105,7 @@ Claude answers with numbers the app works out with its own math: it can rerun th
 
 - The first time, Claude asks whether Portfolio Lab may use Claude. Choose **Allow** to use Ask Claude.
 - Each question uses your Claude plan's usage, like a message in a chat. Answers that run what-ifs can take up to a minute; **Stop** ends one.
+- **Hide conversation** folds your questions and Claude's answers away so the rest of the app is easier to scroll. **Show conversation** brings them back, and asking a new question shows them again. Hiding doesn't clear anything, so Claude still remembers what you asked.
 - Claude can make mistakes. Check important numbers on screen before you act on them.
 - If the app says Ask Claude isn't turned on, your copy is older than this feature: ask Claude to **Update my Portfolio Lab**.
 
