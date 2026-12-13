@@ -1,6 +1,6 @@
 // Checks the app's helper functions for the request counter, the comparison with what you hold now,
-// testing a decision, and the spreadsheet export. They live in their own block of portfolio-lab.html, so they run here
-// without a browser.
+// testing a decision, doubting past winners, and the spreadsheet export. They live in their own block
+// of portfolio-lab.html, so they run here without a browser.
 // Usage: node check_helpers.js
 const fs = require('fs');
 const path = require('path');
@@ -67,6 +67,20 @@ const bad = [
 ];
 check('a move that cannot be tested gets a plain reason', bad.every(([dd, u, msg]) => H.applyDecision(held, u, dd).error === msg), bad.map(([dd, u]) => H.applyDecision(held, u, dd).error));
 
+// doubt past winners: pull each ticker's average toward the average of all tickers
+const R0 = [[0.10, 0.02, -0.01], [0.04, 0.00, 0.03], [-0.02, 0.04, 0.01], [0.08, -0.02, 0.05]];
+const copy = JSON.stringify(R0);
+const means = R => R[0].map((_, j) => R.reduce((a, r) => a + r[j], 0) / R.length);
+const m0 = means(R0), avg = m0.reduce((a, b) => a + b, 0) / m0.length;
+check('off (0) gives back the same months, untouched', H.pullToAverage(R0, 0) === R0 && H.pullToAverage(R0, NaN) === R0 && H.pullToAverage(R0, -0.5) === R0);
+const half = H.pullToAverage(R0, 0.5), m5 = means(half);
+check('50% moves each average halfway to the average of all tickers', m5.every((m, j) => Math.abs(m - (m0[j] - 0.5 * (m0[j] - avg))) < 1e-15), m5);
+check('the average across tickers stays the same', Math.abs(m5.reduce((a, b) => a + b, 0) / 3 - avg) < 1e-15);
+check("each ticker's months keep their shape: every month moves by the same amount", R0[0].every((_, j) => R0.every((r, s) => Math.abs((half[s][j] - r[j]) - (half[0][j] - R0[0][j])) < 1e-15)));
+check('the input months are never changed', JSON.stringify(R0) === copy && half !== R0 && half[0] !== R0[0]);
+const all1 = means(H.pullToAverage(R0, 1)), big = means(H.pullToAverage(R0, 7));
+check('100% gives every ticker the same average, and more than 100% counts as 100%', all1.every(m => Math.abs(m - avg) < 1e-15) && big.every((m, j) => Math.abs(m - all1[j]) < 1e-15), all1);
+
 // spreadsheet text
 check('CSV quotes commas, quotes and line breaks', H.toCSV([['a,b', 'say "hi"', 'x\ny', 'plain']]) === '"a,b","say ""hi""","x\ny",plain\r\n');
 check('tab-separated text for pasting has no stray tabs', H.toTSV([['a\tb', 'c']]) === 'a b\tc\n');
@@ -107,4 +121,4 @@ if (failures.length) {
   console.error(`\nFAIL: ${failures.length} check(s) failed`);
   process.exit(1);
 }
-console.log('\nPASS: the counter, comparison, decision and export helpers work as described');
+console.log('\nPASS: the counter, comparison, decision, doubt and export helpers work as described');

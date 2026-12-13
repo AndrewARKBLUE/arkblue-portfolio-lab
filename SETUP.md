@@ -149,6 +149,9 @@ If the app says downloads aren't turned on, your copy is older than this feature
 | Cash allowed | 0% to 100%. Cash earns the 3-month US Treasury bill rate of each past month, so cautious settings lean toward cash for honest reasons | 0%, fully invested |
 | History to learn from | How many past years the optimizer uses: 5, 10, 15 or 20 | 10 years |
 | Scenarios | 1,000 scenario months generated from your history the way NVIDIA's example does, or your real past months only | Generated |
+| Doubt past winners | Off by default. Pulls each ticker's expected return part of the way toward the average of your tickers before the mix is picked, so the tickers that did best in the past count for less. At 100% every ticker is expected to earn the same, and the mix among them is picked on risk alone. The figures on screen are still measured on the real months | Off. Try 50% and compare the walk-forward test |
+
+Doubting past winners is a judgment about whether the next years will look like the last ones. On the 10 starter tickers through November 2026, it would have cost a lot in the walk-forward test, because the big tech stocks that led kept leading; in other periods it can help. Compare the walk-forward test with it off and on before you rely on it.
 
 Two more controls: **Years ahead** under What could happen sets the outcome horizon from 1 to 20 years, and **Save this run** keeps a mix you want to come back to.
 

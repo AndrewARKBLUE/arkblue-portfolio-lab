@@ -25,6 +25,7 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 
 - **Your own tickers.** Up to 20 stocks or ETFs. Add them by symbol, or search by company name.
 - **One risk dial.** Slide from "chase return" to "protect the downside", cap how much goes into any one holding, and optionally allow cash that earns the 3-month Treasury bill rate.
+- **Doubt past winners, if you want to.** An optional setting, off by default, that pulls each ticker's expected return part of the way toward the average of your tickers before the mix is picked, so last decade's winners count for less. The walk-forward test shows what that would have cost or saved.
 - **Tested on data it never saw.** A walk-forward test re-picks the mix every 12 months using only earlier prices, then compares it with an equal split and the S&P 500 (SPY).
 - **A range, not a promise.** Enter an amount and a monthly addition to see a middle, rough and strong outcome from 2,000 replays of past months, over 1 to 20 years.
 - **Ask Claude about your mix.** Ask why your mix looks the way it does, or try a what-if: "What if I raise the risk dial to 70?" or "What if I move $5,000 from SPY to TLT?" Claude answers with numbers the app works out with its own tested math, explains the trade-offs, and never tells you what to buy or sell.
@@ -40,9 +41,9 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 
 ## Screenshots
 
-**Pick your tickers and turn the dial.** The mix updates as you change the risk dial, the limit per holding, cash and the history it learns from.
+**Pick your tickers and turn the dial.** The mix updates as you change the risk dial, the limit per holding, cash, the history it learns from and how much it doubts past winners.
 
-![Amount, tickers, risk dial, holding limit, cash and scenario controls beside the optimized mix in percent and dollars](docs/images/controls.png)
+![Amount, tickers, risk dial, holding limit, cash, history, scenario and doubt-past-winners controls beside the optimized mix in percent and dollars](docs/images/controls.png)
 
 **See return against bad-month risk, then a fair test.** Every ticker, an equal split and your mix on one chart, and a walk-forward test that only ever uses earlier prices.
 
@@ -207,7 +208,7 @@ The prices are also saved in `portfolio-lab-data.json` next to the page. Run the
 
 1. **Prices.** Monthly adjusted closes for your tickers, and the 3-month Treasury bill rate for cash, come from Alpha Vantage through your connector. Only the months all your tickers share are used.
 2. **Scenarios.** By default the app follows NVIDIA's scenario step: a Gaussian kernel density model (bandwidth 0.01 on log returns) draws 1,000 scenario months from your real history. Choose **Real past months only** to use history alone.
-3. **Optimization.** It picks the weights that maximize expected return minus your risk aversion times CVaR, the average loss in the worst 5% of months, with NVIDIA's scaling of the risk dial. This is a linear program, solved exactly in the browser.
+3. **Optimization.** It picks the weights that maximize expected return minus your risk aversion times CVaR, the average loss in the worst 5% of months, with NVIDIA's scaling of the risk dial. If you turn on **Doubt past winners**, each ticker's scenario months are first shifted by the same amount so its average moves that far toward the average of your tickers; its swings and bad months keep their shape. Off, the method is exactly NVIDIA's. This is a linear program, solved exactly in the browser.
 4. **Measurement.** Every number on screen is measured on the real months, not the generated ones.
 
 NVIDIA's example solves the same model with cuOpt on a GPU for thousands of assets. At personal scale, [javascript-lp-solver](https://github.com/JWally/jsLPSolver) in the browser gives the exact answer.

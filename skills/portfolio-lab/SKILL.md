@@ -65,6 +65,7 @@ Each time the app finishes a run, it saves its results in its own storage so you
 
 - Fractions are decimals (0.125 is 12.5%). Say which months the numbers come from (`months_used`), and if `month_of_prices` is more than a month or two old, say that opening the app adds the newer months.
 - The optimized mix's figures are measured on the same months it was picked from, so they flatter it. The walk-forward test, which never sees the months it is tested on, is the fairer check: point to it when you compare.
+- If `settings.doubt_past_winners_percent` is above 0, the mix was picked after pulling each ticker's expected return that far toward the average of the tickers, so past winners counted for less; say so when you explain the mix.
 - For "what if I raise or lower the risk dial", use the risk ladder. For questions about change over time, compare the `history` snapshots.
 - Don't work out a new mix or new figures yourself, and don't estimate. For any other what-if, a different ticker list or limits, send them to Ask Claude in the app, which runs the app's own math.
 - Reading is all you do from a chat. Don't write to the app's storage.
