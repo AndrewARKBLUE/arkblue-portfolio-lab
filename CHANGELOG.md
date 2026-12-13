@@ -2,6 +2,17 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-13
+
+Three additions for deciding what to do with your money, and a monthly habit.
+
+- **Add without selling.** A new kind of move under Test a decision. Enter new money, and Portfolio Lab splits it across your tickers to bring you as close as possible to the optimized mix without selling anything: it puts money where you're furthest below the mix and evens out the gaps, in whole dollars that add up exactly. Optionally invest the cash you hold too. The split is listed in the note, in a new **Added ($)** column and in the export, and it follows the optimized mix when settings change. Ask Claude has a matching `plan_new_money` tool
+- **Costs.** A **Yearly account fee** setting (an advisor's or platform's fee) takes the fee out of every month for every mix, the walk-forward test and the outcome range; it can't change which mix is best, so the mix is picked before it. A **One-time cost** for a decision you're testing (trading costs, tax on a sale) lowers that move's walk-forward line and outcome range from the start. Fund expense ratios are already in the prices, and the app now says so
+- **Since last month and a monthly check-in.** Under your mix, Since last month compares your results with the newest saved results from an earlier month (weights, figures and any settings you changed) and lists each ticker's return last month. The saved results now include those returns, and the skill can set up a monthly check-in as a scheduled task that summarizes them, where Claude can schedule tasks
+- **Share placed differently from the optimized mix**, a new row in the comparison, shows how far what you hold is from the mix, before and after a decision
+- Changes shown in the comparison are now worked out from the rounded dollar amounts on screen, so they always add up
+- With the yearly account fee off, the optimizer's math is exactly as before. New checks cover the new-money split (including that no other split of the same money ends closer), the one-time cost and the month-to-month comparison
+
 ## [1.3.1] - 2026-12-13
 
 - **Hide conversation.** Once you've asked Claude something, a **Hide conversation** button folds your questions and Claude's answers away, so the rest of the app is easier to scroll. **Show conversation** brings them back, with a count of your questions, and asking a new question shows them again. Hiding doesn't clear anything: Claude still remembers the conversation

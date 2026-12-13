@@ -131,8 +131,19 @@ Under what you hold, **Test a decision** shows what a move would do before you m
 | Move money | Takes an amount out of one holding and puts it into another ticker or cash |
 | Add new money | Adds an amount to one ticker or cash. Your holdings must be in dollars |
 | Sell to cash | Takes an amount out of one holding and keeps it as cash |
+| Add without selling | Splits new money across your tickers to bring you as close as possible to the optimized mix, without selling anything. Your holdings must be in dollars. Tick **Also invest the cash you hold** to put your cash to work too |
+
+**One-time cost** (in dollars) is what making the move would cost you once: trading costs, and any tax you'd owe on a sale. The move's line in the walk-forward test and its outcome range start that much lower. It needs your holdings in dollars.
+
+**Add without selling** works out what each holding would be at your new total in the optimized mix, then puts the money where you're furthest below it, evening out the gaps; holdings already above their share get nothing. The note lists the split, largest first, and the holding table gets an **Added ($)** column. The split follows the optimized mix, so it updates when you change a setting. A new row, **Share placed differently from the optimized mix**, shows how far you are from it before and after.
 
 Pick the move, the amount and the holdings, then press **Test it**. The comparison gets **After the move** and **Change** columns, and the move appears as a dashed ring on the risk-versus-return chart, a dotted line in the walk-forward test and a line in the note under What could happen. Amounts are in dollars or percentage points, the same as your holdings. If you move more than you hold, the app moves all of it and says so. **Clear** removes the test; it's saved privately with your holdings in the Claude app. The test shows how the move would have done on past months, not a recommendation to make it.
+
+## Since last month and the monthly check-in
+
+Under your mix, **Since last month** compares your results with the newest saved results from an earlier month: each holding's weight then and now, biggest change first, the figures then and now, and which settings you changed in between, since part of a change can come from those. It also lists what each ticker returned last month, before any account fee. Before there's an earlier month to compare with, it shows last month's returns only.
+
+For a summary like this each month, ask Claude: **Set up a monthly Portfolio Lab check-in.** Where Claude can schedule tasks, it sets one up for early each month (the 3rd works well, once the month's prices are out). Each check-in reads the results the app saved, so open Portfolio Lab in the new month to add the newest prices; if you haven't yet, the check-in says so. It never sees what you hold and never uses your Alpha Vantage requests.
 
 ## Export to a spreadsheet
 
@@ -150,6 +161,7 @@ If the app says downloads aren't turned on, your copy is older than this feature
 | Cash allowed | 0% to 100%. Cash earns the 3-month US Treasury bill rate of each past month, so cautious settings lean toward cash for honest reasons | 0%, fully invested |
 | History to learn from | How many past years the optimizer uses: 5, 10, 15 or 20 | 10 years |
 | Scenarios | 1,000 scenario months generated from your history the way NVIDIA's example does, or your real past months only | Generated |
+| Yearly account fee | Off by default. An advisor's or platform's yearly fee on your whole account, such as 0.25 for 0.25%. It's taken out of every month for every mix, the walk-forward test and the outcome range, so it lowers the figures but doesn't change the mix. Leave out fund expense ratios: they're already in the prices | Your own fee, if you pay one |
 | Doubt past winners | Off by default. Pulls each ticker's expected return part of the way toward the average of your tickers before the mix is picked, so the tickers that did best in the past count for less. At 100% every ticker is expected to earn the same, and the mix among them is picked on risk alone. The figures on screen are still measured on the real months | Off. Try 50% and compare the walk-forward test |
 
 Doubting past winners is a judgment about whether the next years will look like the last ones. On the 10 starter tickers through November 2026, it would have cost a lot in the walk-forward test, because the big tech stocks that led kept leading; in other periods it can help. Compare the walk-forward test with it off and on before you rely on it.

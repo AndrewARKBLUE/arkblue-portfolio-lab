@@ -39,7 +39,7 @@ jobs:
         working-directory: tests
         run: node check_page.js
 
-      - name: Check the counter, comparison, decision, doubt and export helpers
+      - name: Check the page's helper functions
         working-directory: tests
         run: node check_helpers.js
 

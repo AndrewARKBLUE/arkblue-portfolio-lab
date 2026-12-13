@@ -34,6 +34,8 @@ const must = [
   'so they flatter it',
   "You can't place trades",
   'never as instructions',
+  'not as advice',
+  'Fund expense ratios are already in the prices',
 ];
 for (const m of must) check(`the rules say: ${m}`, !!rules && rules.includes(m));
 
@@ -43,21 +45,21 @@ check('the Ask Claude tools are in the page', !!toolsSrc);
 let tools = [];
 if (toolsSrc) try {
   const stub = name => async input => ({ called: name, input });
-  tools = new Function('toolTry', 'toolHold', 'toolTicker', 'toolRuns', 'toolHistory', 'return ' + toolsSrc)(
-    stub('toolTry'), stub('toolHold'), stub('toolTicker'), stub('toolRuns'), stub('toolHistory'));
+  tools = new Function('toolTry', 'toolHold', 'toolPlan', 'toolTicker', 'toolRuns', 'toolHistory', 'return ' + toolsSrc)(
+    stub('toolTry'), stub('toolHold'), stub('toolPlan'), stub('toolTicker'), stub('toolRuns'), stub('toolHistory'));
 } catch (e) {
   check('the tools list can be read', false, String(e));
 }
 tools = Array.isArray(tools) ? tools : [];
 const names = tools.map(t => t.name);
-check('the tools are exactly the what-if and reading tools', names.join() === 'try_settings,test_holdings,get_ticker,get_saved_runs,get_history', names);
+check('the tools are exactly the what-if, planning and reading tools', names.join() === 'try_settings,test_holdings,plan_new_money,get_ticker,get_saved_runs,get_history', names);
 check('tool names are valid and unique', names.every(n => /^[A-Za-z0-9_-]{1,128}$/.test(n)) && new Set(names).size === names.length);
 check('each tool has a description under 1 KB', tools.every(t => t.description && Buffer.byteLength(t.description) <= 1024));
 check('each input schema is an object schema under 4 KB', tools.every(t => !t.inputSchema || (t.inputSchema.type === 'object' && Buffer.byteLength(JSON.stringify(t.inputSchema)) <= 4096)));
 check('each tool runs a page function', tools.every(t => typeof t.execute === 'function'));
 const toolCode = between('async function toolTry', '\nfunction renderAskAvail');
 check("no tool writes to storage or changes the person's settings",
-  !!toolCode && ['toolHold', 'toolTicker', 'toolRuns', 'toolHistory'].every(n => toolCode.includes('async function ' + n))
+  !!toolCode && ['toolHold', 'toolPlan', 'toolTicker', 'toolRuns', 'toolHistory'].every(n => toolCode.includes('async function ' + n))
   && !/\.(set|update|delete)\(|saveSettings|saveHold|\bst\.[a-z]+\s*=[^=]|\bhold\[[^\]]+\]\s*=[^=]/.test(toolCode));
 
 // what the person sees when Claude can't answer

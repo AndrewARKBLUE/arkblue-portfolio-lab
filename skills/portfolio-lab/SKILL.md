@@ -1,6 +1,6 @@
 ---
 name: portfolio-lab
-description: Build, refresh, update or use the user's Portfolio Lab app, a personal portfolio optimizer that runs as a Claude artifact on their own Alpha Vantage connector, or as a page with saved prices in Claude Code. Use when the user asks to set up, open, build, refresh or update Portfolio Lab, add or remove its tickers, or asks about its results; when they want a tool that finds the best mix of their stocks or ETFs for a chosen level of risk, compares a portfolio with the S&P 500 or with what they hold now, projects what an amount could grow to, or exports results to a spreadsheet; or when they are weighing an investment decision about stocks or ETFs (buying, selling, moving money between holdings, adding new money or rebalancing) and want to see how it would change their risk and return.
+description: Build, refresh, update or use the user's Portfolio Lab app, a personal portfolio optimizer that runs as a Claude artifact on their own Alpha Vantage connector, or as a page with saved prices in Claude Code. Use when the user asks to set up, open, build, refresh or update Portfolio Lab, add or remove its tickers, or asks about its results; when they want a tool that finds the best mix of their stocks or ETFs for a chosen level of risk, compares a portfolio with the S&P 500 or with what they hold now, projects what an amount could grow to, or exports results to a spreadsheet; when they are weighing an investment decision about stocks or ETFs (buying, selling, moving money between holdings, adding new money or rebalancing) and want to see how it would change their risk and return; or when they want a monthly Portfolio Lab check-in.
 ---
 
 # Portfolio Lab
@@ -54,17 +54,20 @@ Keep it short:
 4. The free Alpha Vantage plan allows about 25 requests a day and 1 per second, so add new tickers a few at a time.
 5. The line under the ticker list shows how many of the 25 free requests Portfolio Lab has used today.
 6. Ask Claude about your mix: they can ask why the mix looks the way it does or try a what-if, and Claude answers with numbers the app works out. The first question asks whether the app may use Claude; each question uses their Claude usage.
-7. Under Compare with what you hold now, they can enter their current holdings to see them beside the optimized mix, and Test a decision shows how a move (moving money, adding new money or selling to cash) would change their figures before they make it. What they enter is saved privately. Export to spreadsheet saves the results as a CSV file, after Claude asks them to confirm the download.
-8. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
+7. Under Compare with what you hold now, they can enter their current holdings to see them beside the optimized mix, and Test a decision shows how a move would change their figures before they make it: moving money, adding new money, selling to cash, or **Add without selling**, which splits new money to bring them as close as possible to the optimized mix without selling anything. A one-time cost (trading costs and taxes) can be included. What they enter is saved privately. Export to spreadsheet saves the results as a CSV file, after Claude asks them to confirm the download.
+8. **Yearly account fee** (an advisor's or platform's fee) is taken out of every figure if they enter it. Fund expense ratios are already in the prices, so they shouldn't enter those.
+9. **Since last month**, under the mix, shows how the mix and its figures changed since an earlier month, and last month's return for each ticker.
+10. In the Claude desktop app, the Install as desktop app button gives Portfolio Lab its own window.
 
 ## Questions in a chat, and investment decisions
 
-Each time the app finishes a run, it saves its results in its own storage so you can answer questions in any chat: `results/latest` (settings, the months used, the mix, its figures beside an equal split and SPY, each ticker's figures, the walk-forward test, the outcome range and a risk ladder: the mix and figures at risk dial 0, 25, 50, 75 and 100), plus one snapshot a month in `history/<YYYY-MM>`. Saved runs are in `runs` and the settings in `settings/main`.
+Each time the app finishes a run, it saves its results in its own storage so you can answer questions in any chat: `results/latest` (settings, the months used, the mix, its figures beside an equal split and SPY, each ticker's figures, the walk-forward test, the outcome range a risk ladder: the mix and figures at risk dial 0, 25, 50, 75 and 100, and `last_month_returns`, each ticker's return in the last finished month), plus one snapshot a month in `history/<YYYY-MM>`. Saved runs are in `runs` and the settings in `settings/main`.
 
 **When the user asks about their Portfolio Lab results,** find their Portfolio Lab artifact (list their artifacts and look for that title) and read `results/latest` with the Artifact tool's database reading (`read_db`; on some setups `db_get`, `db_list` or `db_query` with the artifact's slug). Answer from those numbers only:
 
 - Fractions are decimals (0.125 is 12.5%). Say which months the numbers come from (`months_used`), and if `month_of_prices` is more than a month or two old, say that opening the app adds the newer months.
 - The optimized mix's figures are measured on the same months it was picked from, so they flatter it. The walk-forward test, which never sees the months it is tested on, is the fairer check: point to it when you compare.
+- If `settings.yearly_account_fee_percent` is above 0, every figure is after that account fee; `last_month_returns` are before it. Fund expense ratios are already in the prices.
 - If `settings.doubt_past_winners_percent` is above 0, the mix was picked after pulling each ticker's expected return that far toward the average of the tickers, so past winners counted for less; say so when you explain the mix.
 - For "what if I raise or lower the risk dial", use the risk ladder. For questions about change over time, compare the `history` snapshots.
 - Don't work out a new mix or new figures yourself, and don't estimate. For any other what-if, a different ticker list or limits, send them to Ask Claude in the app, which runs the app's own math.
@@ -73,11 +76,28 @@ Each time the app finishes a run, it saves its results in its own storage so you
 
 **When the user is weighing an investment decision** about stocks or ETFs (buying, selling, moving money between holdings, adding new money, rebalancing):
 
-1. Help with the question as usual, then offer to look at it in Portfolio Lab. If they have it, read `results/latest` and show how the decision relates to their current mix and figures. For the effect on their own holdings, tell them to enter what they hold under Compare and use Test a decision; it shows the figures, the walk-forward test and the outcome range before and after the move, beside the optimized mix.
+1. Help with the question as usual, then offer to look at it in Portfolio Lab. If they have it, read `results/latest` and show how the decision relates to their current mix and figures. For the effect on their own holdings, tell them to enter what they hold under Compare and use Test a decision; it shows the figures, the walk-forward test and the outcome range before and after the move, beside the optimized mix, and can include a one-time cost. If they're adding money, **Add without selling** shows how to split it to get as close as possible to the optimized mix without selling, so no tax on gains.
 2. If they don't have Portfolio Lab yet, offer to set it up (steps 1 to 4, or **In Claude Code** below).
 3. Describe what the numbers show and the trade-offs. Don't tell them to buy, sell or hold anything, and don't say a move is right for them. Say that past results don't predict future returns, that selling can mean taxes and fees, and that a licensed financial advisor can advise on their own situation.
 
 In Claude Code, the page with saved prices has Compare and Test a decision too, but no Ask Claude and no saved results for a chat. Answer questions there from what `build_page` reported, or have the user open the page.
+
+## Monthly check-in
+
+When the user asks for a monthly check-in (or a monthly summary or reminder for Portfolio Lab), set it up as a scheduled task, if you can create scheduled tasks here. If you can't, say so plainly, then give them this month's check-in now by following the steps below yourself; they can ask for it again any month.
+
+- **When:** once a month, early in the month (the 3rd works well: the month before has finished and its prices are out), at a time they choose. If they didn't say a time, use a morning time and tell them which.
+- **What the task does:** each run starts fresh, so its instructions must stand on their own. Use this text:
+
+  > Monthly Portfolio Lab check-in. Find my artifact titled Portfolio Lab and read `results/latest` and the `history` snapshots with the Artifact tool's database reading. Then write a short summary, under 200 words:
+  > 1. Which month of prices the results use. If that's older than last month, start by telling me to open Portfolio Lab so it adds the newest month, and keep the rest short.
+  > 2. Last month's return for each ticker, from `last_month_returns`.
+  > 3. How the optimized mix and its figures changed since the previous month's snapshot, biggest weight changes first, and whether my settings changed in between.
+  > 4. One line on the walk-forward test.
+  >
+  > Describe what the numbers show. Don't tell me to buy, sell or hold anything, and remind me that past results don't predict future returns. Don't load prices or use any Alpha Vantage requests.
+
+- **Tell them** it reads only what the app saved, so the newest numbers appear once they open the app in the new month, and that **Since last month** in the app shows the same comparison. What they hold stays private, so the check-in can't see it.
 
 ## In Claude Code
 

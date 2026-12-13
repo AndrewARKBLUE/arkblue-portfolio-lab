@@ -152,7 +152,7 @@ class Session:
 
     def start(self):
         r = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {},
-                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.3.1'}})
+                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.4.0'}})
         self.version = r.get('protocolVersion') or PROTOCOL
         self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 

@@ -67,6 +67,53 @@ const bad = [
 ];
 check('a move that cannot be tested gets a plain reason', bad.every(([dd, u, msg]) => H.applyDecision(held, u, dd).error === msg), bad.map(([dd, u]) => H.applyDecision(held, u, dd).error));
 
+// add money without selling: split new money to end as close as possible to the optimized mix
+const tgt = { syms: ['SPY', 'QQQ', 'TLT', 'GLD'], w: [0.4, 0.3, 0.2, 0.1], cash: 0 };
+const sumv = o => Object.values(o).reduce((a, b) => a + b, 0);
+const p1 = H.newMoneyPlan({ SPY: 2000, QQQ: 1000 }, tgt, 7000, false);
+check('with nothing above target, new money reaches the target mix exactly', p1.hold.SPY === 4000 && p1.hold.QQQ === 3000 && p1.hold.TLT === 2000 && p1.hold.GLD === 1000 && sumv(p1.buys) === 7000 && !p1.error, p1);
+const held2 = { SPY: 9000, QQQ: 500, TLT: 500 };
+const p2 = H.newMoneyPlan(held2, tgt, 3000, false), T2 = 13000, t2 = { SPY: 5200, QQQ: 3900, TLT: 2600, GLD: 1300 };
+check('nothing is sold, and only whole dollars go into tickers', Object.entries(p2.buys).every(([k, v]) => v >= 0 && Number.isInteger(v)) && Object.keys(held2).every(k => p2.hold[k] >= held2[k]), p2.buys);
+check('every dollar is placed: the new total is the old total plus the new money', Math.abs(sumv(p2.hold) - (sumv(held2) + 3000)) < 1e-9 && sumv(p2.buys) === 3000 && p2.amount === 3000 && p2.invested === 3000);
+check('a holding already above its target gets nothing', !('SPY' in p2.buys));
+const gap = k => t2[k] - p2.hold[k], funded = Object.keys(p2.buys);
+check('it fills the biggest gaps first: every holding that gets money ends the same dollars short of its target', funded.length >= 2 && funded.every(k => Math.abs(gap(k) - gap(funded[0])) <= 1) && ['QQQ', 'TLT', 'GLD'].filter(k => !funded.includes(k)).every(k => gap(k) <= gap(funded[0]) + 1), { buys: p2.buys, gaps: funded.map(gap) });
+// no other way to split the same money without selling ends closer (sum of squared dollar gaps)
+const ssq = o => Object.keys(t2).reduce((a, k) => a + (t2[k] - (o[k] || 0)) ** 2, 0);
+let rnd = 7; const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+let better = 0;
+for (let i = 0; i < 2000; i++) { const r = ['QQQ', 'TLT', 'GLD', 'SPY'].map(() => rand()), tot = r.reduce((a, b) => a + b, 0), o = { ...held2 };
+  ['QQQ', 'TLT', 'GLD', 'SPY'].forEach((k, j) => { o[k] = (o[k] || 0) + 3000 * r[j] / tot }); if (ssq(o) < ssq(p2.hold) - 4) better++ }
+check('no random split of the same money ends closer to the optimized mix', better === 0, better);
+const p3 = H.newMoneyPlan({ SPY: 1000, CASH: 4000 }, tgt, 1000, true);
+check('with "invest the cash you hold", that cash is put to work too', p3.usedCash === 4000 && p3.invested === 5000 && p3.buys.CASH === -4000 && !('CASH' in p3.hold) && Math.abs(sumv(p3.hold) - 6000) < 1e-9 && sumv(p3.buys) === 1000, p3);
+const p4 = H.newMoneyPlan({ SPY: 1000, CASH: 4000 }, tgt, 1000, false);
+check('without it, the cash you hold stays where it is', p4.hold.CASH === 4000 && !('CASH' in p4.buys) && sumv(p4.buys) === 1000, p4);
+const p5 = H.newMoneyPlan({}, { syms: ['A', 'B', 'C'], w: [1 / 3, 1 / 3, 1 / 3], cash: 0 }, 100, false);
+check('rounding to whole dollars never loses or adds a dollar', sumv(p5.buys) === 100 && Object.values(p5.buys).every(Number.isInteger), p5.buys);
+const p6 = H.newMoneyPlan({ SPY: 100 }, { syms: ['SPY', 'TLT'], w: [0.5, 0.3], cash: 0.2 }, 1000, false);
+check("the optimized mix's cash share counts as a place for new money", Math.abs(p6.hold.CASH - 220) < 0.01 && p6.hold.SPY === 550 && p6.hold.TLT === 330, p6);
+check('new money needs an amount and a ready mix', H.newMoneyPlan({}, tgt, 0).error === 'Enter an amount.' && H.newMoneyPlan({}, null, 100).error === "Your mix isn't ready yet.");
+const dn = H.applyDecision(held2, 'usd', { kind: 'nosell', amount: 3000 }, tgt);
+check('Test a decision can run the plan', JSON.stringify(dn.buys) === JSON.stringify(p2.buys) && H.applyDecision(held2, 'pct', { kind: 'nosell', amount: 10 }, tgt).error === 'Adding new money needs your holdings in dollars.');
+check('distance from the optimized mix is half the sum of the weight differences', Math.abs(H.offMix([0.6, 0.4, 0, 0], 0, [0.4, 0.3, 0.2, 0.1], 0) - 0.3) < 1e-12 && H.offMix([0.4, 0.3, 0.2, 0.1], 0, [0.4, 0.3, 0.2, 0.1], 0) === 0);
+
+// a one-time cost of a move
+const ser = { g: [10000, 11000, 12100], sum: { end: 12100, cagr: Math.pow(1.21, 6) - 1, worst: 0.1, dd: 0 } };
+const cs = H.applyCost(ser, 0.02);
+check('a one-time cost lowers the whole line by that share', Math.abs(cs.g[0] - 9800) < 1e-9 && Math.abs(cs.sum.end - 11858) < 1e-9 && cs.sum.worst === 0.1 && cs.sum.dd === 0, cs);
+check('and the yearly rate counts it against the $10,000 put in', Math.abs(cs.sum.cagr - (Math.pow(11858 / 10000, 12 / 2) - 1)) < 1e-12 && H.applyCost(ser, 0) === ser);
+
+// what changed since last month
+const prevS = { month: '2026-10', mix: { AAPL: 0.28, MSFT: 0.3, NVDA: 0.09, GLD: 0.33 }, figures: { expected_yearly_return: 0.281, avg_return_worst_5pct_of_months: -0.087, yearly_swings_volatility: 0.17 }, settings: { tickers: ['AAPL', 'MSFT', 'NVDA', 'GLD', 'XOM'], risk_dial: 45, max_per_holding_percent: 30, cash_allowed_percent: 0, history_years: 10, scenarios: 'x' } };
+const curS = { month: '2026-11', mix: { AAPL: 0.3, MSFT: 0.3, NVDA: 0.111, GLD: 0.263, JPM: 0.026 }, figures: { expected_yearly_return: 0.295, avg_return_worst_5pct_of_months: -0.088, yearly_swings_volatility: 0.181 }, settings: { tickers: ['AAPL', 'MSFT', 'NVDA', 'GLD', 'JPM'], risk_dial: 50, max_per_holding_percent: 30, cash_allowed_percent: 0, history_years: 10, scenarios: 'x', doubt_past_winners_percent: 0, yearly_account_fee_percent: 0 } };
+const md = H.monthDiff(prevS, curS);
+check('the biggest weight changes come first, unchanged ones are left out', md.rows.map(r => r.ticker).join() === 'GLD,JPM,NVDA,AAPL' && Math.abs(md.rows[0].change + 0.067) < 1e-12, md.rows);
+check('figures then and now', md.figures.length === 3 && md.figures[0].then === 0.281 && md.figures[0].now === 0.295);
+check('changed settings are named, and settings older snapshots lack count as off', md.settings.map(x => x.name).join() === 'Tickers,Risk dial' && md.settings[0].now === 'JPM' && md.settings[0].then === 'XOM' && md.settings[1].then === 45, md.settings);
+check('no snapshot, no comparison', H.monthDiff(null, curS) === null);
+
 // doubt past winners: pull each ticker's average toward the average of all tickers
 const R0 = [[0.10, 0.02, -0.01], [0.04, 0.00, 0.03], [-0.02, 0.04, 0.01], [0.08, -0.02, 0.05]];
 const copy = JSON.stringify(R0);
@@ -105,6 +152,9 @@ check('losses use an ordinary minus sign that spreadsheets read', loss.join('|')
 check('dollar results are whole numbers', rows.find(r => r[0] === 'Your settings')[1] === '174321' && rows.find(r => r[0] === 'Middle outcome')[1] === '120610');
 const odd = H.exportRows({ ...model, mix: [{ name: 'VNQ', opt: 0.08, hold: 0.070555 }] }).find(r => r[0] === 'VNQ');
 check('the difference is worked out from the rounded weights shown, so the columns add up', odd[3] === '7.06%' && odd[4] === '0.94%', odd);
+const withPlan = H.exportRows({ ...model, after: { total: 13000, adds: true }, mix: [{ name: 'QQQ', opt: 0.3, hold: 0.05, after: 0.2, add: 2100 }] });
+const phead = withPlan[withPlan.findIndex(r => r[0] === 'Mix') + 1];
+check('a plan adds an Added column before After the move', phead.slice(-2).join('|') === 'Added (dollars)|After the move (dollars)' && withPlan.find(r => r[0] === 'QQQ').slice(-2).join('|') === '2100|2600', phead);
 const withMove = H.exportRows({ ...model, after: { total: 10000 },
   mix: [{ name: 'AAPL', opt: 0.3, hold: 0.2, after: 0.2 }, { name: 'SPY', opt: 0, hold: 0.6, after: 0.5 }, { name: 'QQQ', opt: 0, hold: 0, after: 0.1 }],
   figures: [{ name: 'Expected yearly return', opt: 0.295, hold: 0.166, after: 0.17, eq: 0.215, spy: 0.159 }] });
@@ -121,4 +171,4 @@ if (failures.length) {
   console.error(`\nFAIL: ${failures.length} check(s) failed`);
   process.exit(1);
 }
-console.log('\nPASS: the counter, comparison, decision, doubt and export helpers work as described');
+console.log("\nPASS: the page's helper functions work as described");
