@@ -179,6 +179,65 @@ const dr = H.drift([{ name: 'SPY', opt: 0, hold: 0.6 }, { name: 'MSFT', opt: 0.3
 check('drift lists holdings 5 points or more from the mix, biggest first', dr.map(x => x.name + x.diff).join() === 'SPY60,MSFT-30,AAPL-5', dr);
 check('drift can be turned off', H.drift([{ name: 'SPY', opt: 0, hold: 0.6 }], 0).length === 0);
 
+// latest prices: the month in progress stays beside the finished months, never inside them
+const at = (y, m, d, h, min = 0) => H.nyToMs(y, m, d, h) + min * 60000;   // a New York wall-clock time
+check('New York time is used, not the clock of wherever the browser is', H.nyMonth(Date.UTC(2027, 0, 1, 3)) === '2026-12' && H.nyMonth(Date.UTC(2027, 0, 1, 6)) === '2027-01' && H.nyParts(at(2026, 7, 4, 9)).h === 9 && H.nyParts(at(2026, 12, 14, 22)).wd === 1);
+// a reply as Alpha Vantage sends it: newest first, the top row is the month in progress, dated its latest trading day
+const mkReply = (top, scale = 1) => { const rows = []; let p = 100;
+  for (let y = 2023; y <= 2026; y++) for (let m = 1; m <= 12; m++) { if (y === 2026 && m > 11) break; p *= 1 + 0.02 * Math.sin(y * 12 + m); rows.push([`${y}-${String(m).padStart(2, '0')}-28`, +(p * scale).toFixed(4)]) }
+  if (top) rows.push([top[0], +(top[1] * scale).toFixed(4)]); return rows.reverse() };
+const lastNov = mkReply(null)[0][1];
+const dec = H.splitReply(mkReply(['2026-12-11', 120]), '2026-12', '2026-12');
+check('the in-progress row never lands in the finished months', dec.rows.length === 47 && dec.rows.at(-1)[0] === '2026-11' && dec.rows.at(-1)[1] === lastNov && !dec.rows.some(r => r[0] === '2026-12'), dec.rows.slice(-2));
+check('it is kept as the one live row, with its full date', dec.live && dec.live.date === '2026-12-11' && dec.live.adj === 120, dec.live);
+check('finished months are the same with or without a live row', JSON.stringify(H.splitReply(mkReply(null), '2026-12', '2026-12').rows) === JSON.stringify(dec.rows) && H.splitReply(mkReply(null), '2026-12', '2026-12').live === null);
+const long = []; for (let i = 0; i < 300; i++) { const d = new Date(Date.UTC(2026, 10 - i, 28)); long.push([d.toISOString().slice(0, 10), 50 + i]) }
+check('the newest 241 finished months are kept, oldest first', H.splitReply(long, '2026-12', '2026-12').rows.length === 241 && H.splitReply(long, '2026-12', '2026-12').rows.at(-1)[0] === '2026-11' && H.splitReply(long, '2026-12', '2026-12').rows[0][0] < '2007');
+check('bad rows are ignored', H.splitReply([['2026-12-11', NaN], ['2026-12-10', -4], ['junk', 5], ['2026-11-30', 100], ['2026-10-30', 99]], '2026-12', '2026-12').live === null && H.splitReply([['2026-12-11', 0], ['2026-11-30', 100]], '2026-12', '2026-12').rows.length === 1);
+// month rollover: on Jan 4 the December row is a finished month, exactly once, and January's row is the live one
+const jan = H.splitReply(mkReply(['2026-12-31', 121]).reverse().concat([['2027-01-04', 122]]).reverse(), '2027-01', '2027-01');
+check('at month rollover the old live row moves into the finished months exactly once', jan.rows.filter(r => r[0] === '2026-12').length === 1 && jan.rows.at(-1)[0] === '2026-12' && jan.rows.at(-1)[1] === 121 && jan.live.date === '2027-01-04');
+// a browser ahead of New York (already January there) files December as finished, so it must not also be live
+const tokyo = H.splitReply(mkReply(['2026-12-31', 121]), '2027-01', '2026-12');
+check('a month is never both finished and live', tokyo.rows.at(-1)[0] === '2026-12' && tokyo.live === null);
+check('a time or line ending after the date is ignored', H.splitReply([['2026-12-11 00:00:00', 12], ['2026-11-30\r', 10], ['2026-10-30', 9]], '2026-12', '2026-12').live.date === '2026-12-11' && H.splitReply([['2026-12-11\r', 12], ['2026-11-30', 10]], '2026-12', '2026-12').rows.length === 1);
+check('a reply whose newest row is an older month has no live row', H.splitReply(mkReply(null), '2026-12', '2026-12').live === null && H.splitReply(mkReply(['2026-12-11', 120]), '2027-01', '2027-01').live === null);
+const recOf = sp => ({ dates: sp.rows.map(r => r[0]), adj: sp.rows.map(r => r[1]), through: sp.rows.at(-1)[0], live: sp.live });
+const rDec = recOf(dec);
+check('a live price is current only in its own month', H.liveCurrent(rDec, '2026-12') === true);
+check('a December live price is ignored in January', H.liveCurrent(rDec, '2027-01') === false && H.mtdOf(rDec, '2027-01') === null);
+check('older saved prices without a live price are handled', H.liveCurrent({ dates: ['2026-11'], adj: [5], through: '2026-11' }, '2026-12') === false && H.liveCurrent(null, '2026-12') === false && H.liveCurrent({ ...rDec, live: { date: '2026-12-11', adj: 0 } }, '2026-12') === false && H.liveCurrent({ ...rDec, live: { date: 'Dec 11', adj: 5 } }, '2026-12') === false);
+const m1 = H.mtdOf(rDec, '2026-12');
+check('month to date is the latest price against the last finished close from the same reply', Math.abs(m1.change - (120 / lastNov - 1)) < 1e-12 && m1.last_close === lastNov && m1.latest === 120 && m1.date === '2026-12-11' && m1.last_month === '2026-11');
+// after a dividend the price drops and every earlier adjusted close is rewritten to match (here by 0.9):
+// the whole series is replaced, never patched
+const divReply = mkReply(['2026-12-11', 120], 0.9), rDiv = recOf(H.splitReply(divReply, '2026-12', '2026-12'));
+const rets = r => r.adj.slice(1).map((x, i) => x / r.adj[i] - 1);
+check('replacing a series after a dividend gives the same returns as a fresh fetch', rets(rDiv).every((x, i) => Math.abs(x - rets(rDec)[i]) < 2e-5) && JSON.stringify(rDiv) === JSON.stringify(recOf(H.splitReply(divReply.slice().reverse(), '2026-12', '2026-12'))));
+check('and the month to date is unchanged by the rewrite', Math.abs(H.mtdOf(rDiv, '2026-12').change - m1.change) < 2e-5);
+check('mixing the new latest price with the old saved close would be wrong, which is why they are never compared', Math.abs(rDiv.live.adj / rDec.adj.at(-1) - 1 - m1.change) > 0.05);
+check('cash month to date is the yearly rate for the share of the month gone by', Math.abs(H.cashMtd(3.6, '2026-12-11') - 3.6 / 1200 * 11 / 31) < 1e-15 && Math.abs(H.cashMtd(3.6, '2027-02-14') - 3.6 / 1200 * 14 / 28) < 1e-15 && H.cashMtd(NaN, '2026-12-11') === 0 && H.cashMtd(3.6, '') === 0);
+const rB = { dates: ['2026-10', '2026-11'], adj: [50, 40], through: '2026-11', live: { date: '2026-12-11', adj: 44 } };
+const rC = { dates: ['2026-10', '2026-11'], adj: [10, 10], through: '2026-11', live: { date: '2026-12-09', adj: 9 } };
+const rOld = { dates: ['2026-10', '2026-11'], adj: [10, 10], through: '2026-11' };
+const msf = H.monthSoFar({ A: rDec, B: rB, C: rC, D: rOld }, ['A', 'B', 'C', 'D'], '2026-12', 3.6, [{ name: 'mix', w: { A: 0.5, B: 0.3 }, cash: 0.2 }, { name: 'equal', w: { A: 0.25, B: 0.25, C: 0.25, D: 0.25 }, cash: 0 }, { name: 'other', w: { Z: 1 }, cash: 0 }]);
+const cashC = 3.6 / 1200 * 11 / 31;
+check('a mix month to date uses its weights, with cash at the estimate', Math.abs(msf.mixes.mix.change - (0.5 * m1.change + 0.3 * 0.1 + 0.2 * cashC)) < 1e-12 && Math.abs(msf.cash_change - cashC) < 1e-15, msf.mixes);
+check('a mix holding a ticker with no latest price says which, and gives no number', JSON.stringify(msf.mixes.equal) === '{"missing":["D"]}' && JSON.stringify(msf.mixes.other) === '{"missing":["Z"]}');
+check('the as-of date is the newest, tickers on an older date are flagged, and unrefreshed tickers are listed', msf.as_of === '2026-12-11' && msf.dates_differ === true && msf.not_refreshed.join() === 'D' && msf.tickers.C.date === '2026-12-09' && Math.abs(msf.tickers.C.change + 0.1) < 1e-12);
+check('with no latest prices there is no block at all', H.monthSoFar({ D: rOld }, ['D'], '2026-12', 3.6, []) === null && H.monthSoFar({ A: rDec }, ['A'], '2027-01', 3.6, []) === null);
+check('the block built for saving has only what it is given: no holdings unless a holdings mix is passed', !JSON.stringify(H.monthSoFar({ A: rDec }, ['A'], '2026-12', 3.6, [{ name: 'optimized_mix', w: { A: 1 }, cash: 0 }])).includes('hold'));
+// the refresh plan
+check('the cutoff is the most recent weekday 6 PM New York', H.lastClose(at(2026, 12, 14, 22)) === at(2026, 12, 14, 18) && H.lastClose(at(2026, 12, 14, 17, 59)) === at(2026, 12, 11, 18) && H.lastClose(at(2026, 12, 13, 12)) === at(2026, 12, 11, 18) && H.lastClose(at(2026, 12, 12, 23)) === at(2026, 12, 11, 18) && H.lastClose(at(2026, 12, 15, 9)) === at(2026, 12, 14, 18) && H.lastClose(at(2026, 7, 6, 18)) === at(2026, 7, 6, 18));
+const now = at(2026, 12, 14, 22), T = (sym, fetchedAt, x = {}) => ({ sym, has: true, failed: false, old: false, pasted: false, legacy: false, fetchedAt, ...x });
+const pl = H.refreshPlan([T('A', at(2026, 12, 14, 19)), T('B', at(2026, 12, 14, 10)), T('C', at(2026, 12, 1, 9)), T('D', at(2026, 12, 14, 20), { failed: true }), T('E', 0, { has: false }), T('F', at(2026, 12, 14, 21), { pasted: true }), T('G', at(2026, 12, 14, 21), { legacy: true }), T('H', at(2026, 12, 14, 21), { old: true }), T('I', at(2026, 11, 2, 9), { pasted: true })], now, 25, 0);
+check('the plan skips tickers fetched since the last close', pl.fresh.join() === 'A,F,I', pl.fresh);
+check('and fetches the rest, oldest data first', pl.fetch.join() === 'E,C,B,D,G,H' && pl.skipped.length === 0 && pl.cutoff === at(2026, 12, 14, 18), pl.fetch);
+const tight = H.refreshPlan(['A', 'B', 'C', 'D', 'E'].map((s, i) => T(s, at(2026, 12, 1 + i, 9))), now, 4, 1);
+check('it stops at the requests left today, keeping one back when Treasury rates need it', tight.fetch.join() === 'A,B,C' && tight.skipped.join() === 'D,E');
+check('with no requests left nothing is fetched', H.refreshPlan([T('A', 0)], now, 0, 0).fetch.length === 0 && H.refreshPlan([T('A', 0)], now, 0, 0).skipped.join() === 'A' && H.refreshPlan([T('A', 0)], now, -3, 0).fetch.length === 0);
+check('pressing Refresh twice in a row fetches nothing the second time', H.refreshPlan([T('A', now - 60000), T('B', now - 30000)], now, 25, 0).fetch.length === 0);
+
 // doubt past winners: pull each ticker's average toward the average of all tickers
 const R0 = [[0.10, 0.02, -0.01], [0.04, 0.00, 0.03], [-0.02, 0.04, 0.01], [0.08, -0.02, 0.05]];
 const copy = JSON.stringify(R0);

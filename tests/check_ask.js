@@ -83,6 +83,36 @@ if (askFail) {
 const saved = between('function resultsDoc(L){', '\nfunction saveResults');
 check('the results saved for a chat leave out what the person holds', !!saved && !/holdNow|holdSeries|holdWeights|\bhold\s*[\[.,)]|decNow|\bdec\b/.test(saved), saved && saved.slice(0, 80));
 
+// this month so far: the block saved for a chat is built without holdings; only Ask Claude, on this device, gets them
+const hs = html.indexOf('/* Portfolio Lab helpers'), he = html.indexOf('</script>', hs);
+globalThis.window = globalThis.window || {};
+if (hs >= 0 && he >= 0) new Function(html.slice(hs, he))();
+const mtdSrc = between('function mtdNow(withHold){', '\nfunction renderMtd');
+check('the month-to-date block is in the page', !!mtdSrc && !!window.PLH);
+if (mtdSrc && window.PLH) {
+  const rec = (last, live) => ({ dates: ['2026-10', '2026-11'], adj: [last * 0.98, last], through: '2026-11', live: { date: '2026-12-11', adj: live } });
+  const world = { offline: null, last: { syms: ['AAA', 'BBB'], w: [0.7, 0.3], cash: 0 }, prices: { AAA: rec(100, 103), BBB: rec(50, 49), SPY: rec(700, 693) },
+    st: { tickers: ['AAA', 'BBB', 'SPY'] }, tb: { vals: [4.2] }, PLH: window.PLH, r4: x => Math.round(x * 1e4) / 1e4,
+    mlabel: d => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4),
+    wByOf: (syms, w) => { const o = {}; syms.forEach((x, j) => { if (w[j] > 0) o[x] = w[j] }); return o },
+    holdNow: () => ({ w: [0.123456, 0.4], cash: 0.476544, sum: 87654, unit: 'usd' }), Date: { now: () => Date.UTC(2026, 11, 15, 3) } };
+  let mtdBlock = null;
+  try { mtdBlock = new Function(...Object.keys(world), 'function mtdNow(withHold){' + mtdSrc + '\nreturn mtdBlock;')(...Object.values(world)); } catch (e) { check('the month-to-date block can be read', false, String(e)); }
+  if (mtdBlock) {
+    const pub = mtdBlock(false), own = mtdBlock(true), txt = JSON.stringify(pub);
+    check('this_month_so_far for a chat has the date, tickers, mix, equal split, SPY and the partial-month note',
+      pub.as_of === '2026-12-11' && Object.keys(pub.tickers).join() === 'AAA,BBB,SPY' && Math.abs(pub.optimized_mix - (0.7 * 0.03 - 0.3 * 0.02)) < 1e-4 && Math.abs(pub.equal_split - 0.005) < 1e-4 && Math.abs(pub.spy + 0.01) < 1e-4 && /partial month/i.test(pub.note) && /not a trend/i.test(pub.note), pub);
+    check('this_month_so_far for a chat never contains holdings', !('what_you_hold' in pub) && !/hold|87654|123456|476544/.test(txt), txt.slice(0, 200));
+    check('Ask Claude, on this device, gets what you hold as well', typeof own.what_you_hold === 'number' && Math.abs(own.what_you_hold - (0.123456 * 0.03 - 0.4 * 0.02 + 0.476544 * 4.2 / 1200 * 11 / 31)) < 1e-4, own.what_you_hold);
+  }
+}
+const saveSrc = between('function saveResults(){', '\nconst fro=');
+check('results/latest gets the block built without holdings, and the monthly snapshot does not get it',
+  !!saveSrc && saveSrc.includes('soFar=mtdBlock(false)') && !saveSrc.includes('mtdBlock(true)') && saveSrc.includes("db.doc('results/latest').set(soFar?{...doc,this_month_so_far:soFar}:doc)")
+  && saveSrc.includes("db.doc('history/'+doc.month_of_prices).set({...doc,month:doc.month_of_prices,"));
+check('the rules say the month so far is partial and not a trend', !!rules && rules.includes('this_month_so_far is a partial month') && rules.includes("isn't part of the optimization") && rules.includes("shouldn't be read as a trend"));
+check('the skill explains this_month_so_far for a chat', skill.includes('`this_month_so_far`') && /partial month/i.test(skill));
+
 // the skill declares what Ask Claude needs and keeps the same ground rules in a chat
 check('the skill declares sample', /"sample": \{\}/.test(skill));
 check('the skill reads results/latest in a chat and never writes', skill.includes('`results/latest`') && skill.includes("Don't write to the app's storage"));

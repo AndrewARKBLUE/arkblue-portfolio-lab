@@ -42,8 +42,8 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 - **Drift alert.** Pick a threshold, and Portfolio Lab tells you when a holding sits that many points or more from the optimized mix.
 - **Export to a spreadsheet.** Save your settings, mix, comparison, test and outcome range as a CSV file for Excel, Google Sheets or Numbers, or copy them as a table to paste.
 - **A counter for your free requests.** The app shows how many of Alpha Vantage's 25 free daily requests Portfolio Lab has used today, so you know how many tickers you can still add.
-- **Unlimited runs.** Every calculation happens in your browser, so you can re-run the mix, the test and the outcome range as often as you like, with no daily cap and no Claude usage. Your free Alpha Vantage requests are spent only on loading new tickers and new months, and your Claude usage only on questions you ask Claude.
-- **Stays current.** Prices, settings and saved runs are kept in your Claude account, and each finished month is added on its own.
+- **Unlimited runs.** Every calculation happens in your browser, so you can re-run the mix, the test and the outcome range as often as you like, with no daily cap and no Claude usage. Your free Alpha Vantage requests are spent only on loading new tickers, new months and the latest prices when you press Refresh prices, and your Claude usage only on questions you ask Claude.
+- **Stays current.** Prices, settings and saved runs are kept in your Claude account, and each finished month is added on its own. **Refresh prices** also brings in the latest price for the month in progress, shown as **This month so far**: each ticker, your mix, an equal split and SPY, month to date. A partial month stays out of the math until it ends.
 - **Works in Claude Code too.** There Claude saves real prices inside the page, and refreshes them whenever you ask.
 - **Private by design.** The math runs in your browser, the page loads nothing from other websites, and prices come through your own Alpha Vantage key.
 
@@ -174,6 +174,7 @@ Without a key or without Python, Claude saves the page with no prices in it. It 
 | Cash earns the 3-month Treasury bill rate | Yes | Yes | No, cash earns 0% |
 | Add a ticker | In the app, by symbol or company name | Ask Claude Code | Paste its prices |
 | New months | Added automatically | Ask Claude Code to refresh | Paste again |
+| Latest prices for the month in progress (This month so far) | Yes, with Refresh prices | No | No |
 | Compare with what you hold now, and test a decision | Yes, saved privately | Yes, cleared when you close the page | Yes, cleared when you close the page |
 | Add without selling, account fee, one-time cost | Yes | Yes | Yes |
 | Since last month | Yes, compared with earlier months | Last month's returns only | Last month's returns only |
@@ -251,7 +252,7 @@ The full [privacy policy](PRIVACY.md) explains what is collected, how it's used 
 
 ## Limits
 
-- Alpha Vantage's free plan allows about 25 requests a day and 1 per second. Each ticker costs one request to add and one a month to update. The counter shows Portfolio Lab's own requests on your device's clock; requests other apps make with the same key count toward Alpha Vantage's limit too, and Alpha Vantage doesn't say exactly when its daily count resets.
+- Alpha Vantage's free plan allows about 25 requests a day and 1 per second. Each ticker costs one request to add, one a month to update, and one each time Refresh prices updates it. The counter shows Portfolio Lab's own requests on your device's clock; requests other apps make with the same key count toward Alpha Vantage's limit too, and Alpha Vantage doesn't say exactly when its daily count resets.
 - The app uses monthly prices and only the months that all your tickers share, so a young ticker shortens the history for the whole mix.
 - Prices outside the US stay in their own currency.
 - Results are before taxes and inflation, and before account fees unless you enter one. Fund expense ratios are already in the prices.
@@ -275,9 +276,11 @@ As many as you like. Changing any setting re-picks the mix and reruns the test a
 | First setup: 10 starter tickers plus Treasury bill rates | 11 |
 | Adding a ticker, or finding one by company name | 1 each |
 | A new month, once a month | 1 per ticker, plus 1 |
+| Refresh prices, for the latest prices this month | 1 per ticker it updates |
+| Refresh prices again before the next 6 PM New York close on a trading day | 0 |
 | Any run, reopening the app, anything already saved | 0 |
 
-With the maximum of 20 tickers, the monthly update takes 21 requests, which still fits in one day's free limit. The app shows how many requests it has used today under the ticker list.
+With the maximum of 20 tickers, the monthly update takes 21 requests, which still fits in one day's free limit. Refresh prices never goes past the limit: if your tickers don't all fit in what's left today, it updates the ones with the oldest prices first, says which it skipped, and they update tomorrow. The app shows how many requests it has used today under the ticker list.
 
 **Does it tell me what to buy?**
 No. It shows the mix that did best in the past for the downside risk you pick, and how a move you're considering would have changed your figures. Ask Claude explains and compares the numbers, but it never tells you to buy, sell or hold anything. The decision is yours, and a licensed financial advisor can advise on your own situation.

@@ -6,7 +6,7 @@ Portfolio Lab is a free Claude plugin that builds you a personal portfolio app: 
 
 The app shows your mix in dollars, a range of possible outcomes, a risk-versus-return chart and a walk-forward backtest against an equal split and the S&P 500. You can ask Claude about your mix inside the app, compare the mix with what you hold now, test a decision before you make it, and export your results to a spreadsheet. It saves your settings and runs, adds each new month of prices by itself, and shows how many of your free Alpha Vantage requests it has used today.
 
-You can run it as often as you like. Every calculation happens in your browser, with no daily cap and no Claude usage; your free Alpha Vantage requests go only to loading new tickers and new months, and your Claude usage only to questions you ask Claude.
+You can run it as often as you like. Every calculation happens in your browser, with no daily cap and no Claude usage; your free Alpha Vantage requests go only to loading new tickers, new months and the latest prices when you press Refresh prices, and your Claude usage only to questions you ask Claude.
 
 **What you need**
 
@@ -51,7 +51,7 @@ If you prefer, you can add it as a custom connector instead with the URL `https:
 3. Open it. When Claude asks whether the app may use Alpha Vantage, choose **Allow**.
 4. The first load uses about 11 Alpha Vantage requests (10 starter tickers plus Treasury bill rates) and takes about 15 seconds. The line under the big numbers shows progress, then "Prices through" the latest finished month.
 
-After that, prices are saved, and each finished month is added automatically whenever the app is open, at one request per ticker per month. Each time a run finishes, the app saves its results so you can ask about them in any chat (see [Ask Claude](#ask-claude)). In the Claude desktop app, **Install as desktop app** gives Portfolio Lab its own window and icon. To get a newer version of the app later, ask Claude: **Update my Portfolio Lab.** Your saved prices, settings and runs carry over.
+After that, prices are saved, and each finished month is added automatically whenever the app is open, at one request per ticker per month. **Refresh prices** also brings in the latest price for the month in progress (see [This month so far](#this-month-so-far)). Each time a run finishes, the app saves its results so you can ask about them in any chat (see [Ask Claude](#ask-claude)). In the Claude desktop app, **Install as desktop app** gives Portfolio Lab its own window and icon. To get a newer version of the app later, ask Claude: **Update my Portfolio Lab.** Your saved prices, settings and runs carry over.
 
 ## Using Portfolio Lab in Claude Code
 
@@ -170,6 +170,23 @@ Under **What could happen**:
 - **Goal:** enter a target amount. Portfolio Lab shows the share of the 2,000 replays that reach it in your Years ahead, and the monthly amount that would reach it in half, 3 in 4 and 9 in 10 of them, starting from your Amount to invest. If you entered holdings, it also shows the share for what you hold. These are replays of past months, which lean optimistic, not a forecast.
 - **In today's dollars:** tick it and set **Inflation a year** (2.5% to start). Every outcome, what you put in and your goal are then in today's buying power. It's one rate for every year, and the monthly amounts aren't raised with inflation.
 
+## This month so far
+
+Your mix and every figure use finished months only. To see how the month in progress is going, press **Refresh prices**. Portfolio Lab fetches each ticker's latest price from Alpha Vantage and shows **This month so far** under your mix:
+
+- each ticker's last full-month close, its latest price and the change between them
+- the month to date for your optimized mix, an equal split and SPY, and for what you hold if you entered it (with the dollar change when your holdings are in dollars)
+
+This is a partial month. It isn't used to pick your mix or in any other figure, and a few days aren't a trend. Prices are adjusted for dividends and splits, changes are before any account fee, and cash is an estimate: the latest Treasury bill rate for the days gone by. The status line shows both dates, for example "Full months through Nov 2026. Latest prices Dec 11, 2026.", and the Prices table under **Prices and method** has a **Latest** column.
+
+What Refresh prices costs:
+
+- 1 Alpha Vantage request for each ticker it updates.
+- Nothing for a ticker that's already up to date. New end-of-day prices come in after 6 PM New York time on trading days, so pressing it twice in one evening uses no requests the second time.
+- It never goes past the 25 free requests a day. If your tickers don't all fit in what's left today, it updates the ones with the oldest prices first and tells you which it skipped; those update tomorrow.
+
+Opening the app doesn't fetch latest prices; only Refresh prices does. When the month ends, its final price joins the finished months automatically, and the panel moves on to the new month after your next refresh. Latest prices are in the Claude app only: the Claude Code page and pasted prices show finished months.
+
 ## Since last month and the monthly check-in
 
 Under your mix, **Since last month** compares your results with the newest saved results from an earlier month: each holding's weight then and now, biggest change first, the figures then and now, and which settings you changed in between, since part of a change can come from those. It also lists what each ticker returned last month, before any account fee. Before there's an earlier month to compare with, it shows last month's returns only.
@@ -201,7 +218,7 @@ Two more controls: **Years ahead** under What could happen sets the outcome hori
 
 ## Limits and troubleshooting
 
-Alpha Vantage's free plan allows about 25 requests a day and 1 request per second. Saved prices cost nothing to reopen. The app's counter shows Portfolio Lab's own requests today, on your device's clock; requests other apps make with the same key count toward the limit too.
+Alpha Vantage's free plan allows about 25 requests a day and 1 request per second. Saved prices cost nothing to reopen, and Refresh prices uses one request for each ticker it updates. The app's counter shows Portfolio Lab's own requests today, on your device's clock; requests other apps make with the same key count toward the limit too.
 
 | Message | What it means | What to do |
 | --- | --- | --- |

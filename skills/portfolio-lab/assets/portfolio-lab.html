@@ -128,6 +128,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
     <div class="row" style="margin-top:10px"><button class="btn" id="xdl" type="button">Export to spreadsheet</button><button class="btn" id="xcp" type="button">Copy as table</button></div>
     <p class="note" id="xmsg" role="status" style="margin:6px 0 0"></p>
     <textarea id="xtext" rows="5" style="width:100%;margin-top:8px" hidden readonly aria-label="Your results as a table, ready to copy"></textarea>
+    <div class="since" id="mtd" hidden><h3 id="mtdh"></h3><div id="mtdb"></div></div>
     <div class="since" id="since" hidden><h3 id="sinceh"></h3><div id="sinceb"></div><p class="note" id="sincehint" hidden>For a summary like this each month, ask Claude: “Set up a monthly Portfolio Lab check-in.”</p></div>
   </div>
 </div></section>
@@ -238,7 +239,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 
 <section class="band" style="background:var(--soft)"><div class="wrap">
   <h2>Prices and method</h2>
-  <p class="lead">Monthly closes adjusted for dividends and splits, from your Alpha Vantage connector, kept in this app's storage so they load instantly next time. The month in progress is left out, and each finished month is added automatically the next time the app is open.</p>
+  <p class="lead">Monthly closes adjusted for dividends and splits, from your Alpha Vantage connector, kept in this app's storage so they load instantly next time. Your mix and every figure use finished months only, and each one is added automatically the next time the app is open. Refresh prices also brings in the latest price for the month in progress. That's shown as “This month so far”, but a few days aren't a month, so it stays out of the math until the month ends.</p>
   <div class="row" style="margin-top:14px"><button class="btn" id="refresh" type="button">Refresh prices</button><button class="btn" id="install" type="button" hidden>Install as desktop app</button><span class="note" id="refmsg"></span></div>
   <p class="note" id="quota2" style="max-width:75ch"></p>
   <div class="scroll"><table id="pt" class="stack" style="margin-top:14px"></table></div>
@@ -261,7 +262,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 /* Portfolio Lab helpers: plain functions with no page access, so tests can run them on their own.
    The request counter's day, the mix you hold now, testing a decision, adding money without selling, the cost of a move,
    doubting past winners, what changed since last month, importing holdings from a brokerage file, stress tests,
-   goals, today's dollars, drift, and the spreadsheet export. */
+   goals, today's dollars, drift, latest prices for the month in progress, and the spreadsheet export. */
 window.PLH=(()=>{
   const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   /* requests counted on a given day; a record from another day counts as none */
@@ -456,7 +457,64 @@ window.PLH=(()=>{
     pts=Number(pts);if(!(pts>0)||!Array.isArray(rows))return[];const r1=x=>Math.round((Number(x)||0)*1000)/10;
     return rows.map(r=>({name:r.name,diff:Math.round((r1(r.hold)-r1(r.opt))*10)/10})).filter(x=>Math.abs(x.diff)>=pts-1e-9).sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff)||String(a.name).localeCompare(String(b.name)));
   }
-  return{day,usedOn,holdWeights,applyDecision,newMoneyPlan,offMix,applyCost,monthDiff,pullToAverage,parseHoldings,stressStats,todaysDollars,goalChance,monthlyFor,drift,toCSV,toTSV,exportRows,LIMIT:25};
+  /* ---- latest prices: the month in progress, shown beside the finished months and never mixed into them ---- */
+  /* New York wall-clock time for a moment (ms): Alpha Vantage's months and trading days follow New York, not the browser's clock */
+  const NYF=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short'});
+  function nyParts(ms){const o={};for(const p of NYF.formatToParts(new Date(ms)))o[p.type]=p.value;
+    return{y:+o.year,m:+o.month,d:+o.day,h:+o.hour%24,min:+o.minute,wd:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday)}}
+  const nyMonth=ms=>{const p=nyParts(ms);return p.y+'-'+String(p.m).padStart(2,'0')};
+  /* the moment (ms) of a New York wall-clock hour on a calendar day */
+  function nyToMs(y,m,d,h){const t=Date.UTC(y,m-1,d,h),p=nyParts(t);return t-(Date.UTC(p.y,p.m-1,p.d,p.h,p.min)-t)}
+  /* the most recent weekday 6 PM New York time at or before a moment: end-of-day prices are in by then,
+     so a ticker fetched after it has nothing newer to get */
+  function lastClose(ms){const p=nyParts(ms);let day=Date.UTC(p.y,p.m-1,p.d),wd=p.wd;
+    if(!(wd>=1&&wd<=5&&p.h>=18))do{day-=864e5;wd=(wd+6)%7}while(wd===0||wd===6);
+    const dt=new Date(day);return nyToMs(dt.getUTCFullYear(),dt.getUTCMonth()+1,dt.getUTCDate(),18)}
+  /* Split one Alpha Vantage reply (rows of [YYYY-MM-DD, adjusted close], any order) into finished months and at most
+     one live row. Finished months: the same filter the app has always used (a valid month before curMon, a finite
+     price above 0, oldest first, the newest 241). Live: the newest row, only if its month is New York's current
+     month and after the last finished month, so a month is never in both. */
+  function splitReply(raw,curMon,nyMon){
+    const ok=r=>Array.isArray(r)&&typeof r[0]==='string'&&isFinite(r[1])&&r[1]>0;
+    const rows=(raw||[]).filter(ok).map(r=>[r[0].slice(0,7),+r[1]]).filter(r=>/^\d{4}-\d{2}$/.test(r[0])&&r[0]<curMon).sort((a,b)=>a[0]<b[0]?-1:1).slice(-241);
+    let top=null;for(const r of raw||[]){if(!ok(r))continue;const d=r[0].trim().slice(0,10);   /* a time after the date is ignored */
+      if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&(!top||d>top[0]))top=[d,r[1]]}
+    const last=rows.length?rows[rows.length-1][0]:'';
+    const live=top&&top[0].slice(0,7)===nyMon&&top[0].slice(0,7)>last?{date:top[0],adj:+(+top[1]).toFixed(4)}:null;
+    return{rows,live}}
+  /* is a saved live price still usable? Only in its own New York month, and only after the last finished month */
+  function liveCurrent(rec,nyMon){const l=rec&&rec.live;
+    return!!(l&&typeof l.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(l.date)&&isFinite(l.adj)&&l.adj>0&&typeof rec.through==='string'&&Array.isArray(rec.adj)&&rec.adj.length
+      &&l.date.slice(0,7)===nyMon&&l.date.slice(0,7)>rec.through)}
+  /* month to date for one ticker: its latest price against its last finished month's close FROM THE SAME REPLY
+     (adjusted closes are rewritten after a dividend or split, so prices from two replies must never be compared) */
+  function mtdOf(rec,nyMon){if(!liveCurrent(rec,nyMon))return null;const last=rec.adj[rec.adj.length-1];
+    return{date:rec.live.date,last_month:rec.through,last_close:last,latest:rec.live.adj,change:rec.live.adj/last-1}}
+  /* cash, month to date: the latest monthly Treasury bill rate (percent a year) for the share of the month gone by. An estimate. */
+  function cashMtd(ratePct,date){if(!isFinite(ratePct)||!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return 0;
+    const y=+date.slice(0,4),m=+date.slice(5,7),d=+date.slice(8,10);return ratePct/1200*d/new Date(Date.UTC(y,m,0)).getUTCDate()}
+  /* This month so far: each ticker, then mixes as {name, w:{TICKER: weight}, cash}. A mix needs a current latest price
+     for every ticker it holds; otherwise it says which are missing. Nothing here feeds the optimizer or any other figure. */
+  function monthSoFar(recs,syms,nyMon,tbRate,mixes){
+    const tickers={},dates=[];for(const s of syms){const m=mtdOf(recs[s],nyMon);if(m){tickers[s]=m;dates.push(m.date)}}
+    if(!dates.length)return null;dates.sort();const as_of=dates[dates.length-1];
+    const out={as_of,dates_differ:dates[0]!==as_of,tickers,not_refreshed:syms.filter(s=>!tickers[s]),cash_change:cashMtd(tbRate,as_of),mixes:{}};
+    for(const mx of mixes||[]){const held=Object.keys(mx.w||{}).filter(k=>mx.w[k]>0),missing=held.filter(k=>!tickers[k]&&!mtdOf(recs[k],nyMon));
+      if(missing.length){out.mixes[mx.name]={missing};continue}
+      out.mixes[mx.name]={change:held.reduce((a,k)=>a+mx.w[k]*(tickers[k]||mtdOf(recs[k],nyMon)).change,0)+(mx.cash||0)*out.cash_change}}
+    return out}
+  /* Refresh prices: which tickers to fetch now. A ticker is due if it has no prices, failed last time, is missing a
+     finished month, predates latest prices, or was last fetched at or before the most recent weekday 6 PM New York.
+     Pasted prices are refetched only when a finished month is missing. If the day's requests don't cover them all,
+     the oldest data goes first and the rest wait. t: {sym, has, failed, old, pasted, legacy, fetchedAt} */
+  function refreshPlan(tickers,now,left,reserve){
+    const cutoff=lastClose(now),due=[],fresh=[];
+    tickers.forEach((t,i)=>{const need=!t.has||t.failed||t.old||(!t.pasted&&(t.legacy||!(t.fetchedAt>cutoff)));(need?due:fresh).push({...t,i})});
+    due.sort((a,b)=>(a.has?a.fetchedAt||0:0)-(b.has?b.fetchedAt||0:0)||a.i-b.i);
+    const room=Math.max(0,Math.floor((Number(left)||0)-(Number(reserve)||0)));
+    return{cutoff,fetch:due.slice(0,room).map(t=>t.sym),skipped:due.slice(room).map(t=>t.sym),fresh:fresh.map(t=>t.sym)}}
+  return{day,usedOn,holdWeights,applyDecision,newMoneyPlan,offMix,applyCost,monthDiff,pullToAverage,parseHoldings,stressStats,todaysDollars,goalChance,monthlyFor,drift,
+    nyParts,nyMonth,nyToMs,lastClose,splitReply,liveCurrent,mtdOf,cashMtd,monthSoFar,refreshPlan,toCSV,toTSV,exportRows,LIMIT:25};
 })();
 </script>
 <script>
@@ -480,7 +538,7 @@ const priv=k=>'data/users/'+uid+'/'+k;
 const usage={day:'',n:0};let usageW=Promise.resolve();
 let holdAt=0,driftPts=5,impRes=null;   /* when the holdings were last changed; the drift alert's threshold in points (0 = off); a file read but not applied yet */
 let dec=null,decSync=false;   /* the decision being tested: {kind,amount,from,to}; decSync puts a saved one back once the lists are filled */
-const APPV='1.5.0';
+const APPV='1.6.0';
 let smp=null,smpState='pending',smpTools=false,smpOff='',askMsgs=[],askCtl=null,askStopped=false,resT=0,resW=Promise.resolve(),resLast='';
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const curMon=()=>ym(new Date()),prevMon=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ym(d)};
@@ -488,6 +546,7 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 const mlabel=d=>MON[+d.slice(5,7)-1]+' '+d.slice(0,4);
 const pct=(x,d=1)=>(x<0?'−':'')+Math.abs(x*100).toFixed(d)+'%';
 const money=x=>'$'+Math.round(x).toLocaleString('en-US');
+const px=x=>'$'+Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});   /* a share price */
 const lamOf=v=>0.05*Math.pow(400,v/100);
 const setStatus=t=>{$('#status').textContent=t};
 /* Alpha Vantage requests Portfolio Lab made today: answers served from Claude's cache don't reach Alpha Vantage and don't count */
@@ -503,7 +562,7 @@ function quotaText(){
   if(!mcp)return'';
   const n=PLH.usedOn(usage,PLH.day());
   if(n>=LIM)return `Portfolio Lab has used ${n} Alpha Vantage requests today, the free plan's daily ${LIM}, so new tickers may not load until tomorrow.`;
-  return `Each new ticker uses 1 Alpha Vantage request. Portfolio Lab has used ${n} of your ${LIM} free requests today.`}
+  return `Each new ticker uses 1 Alpha Vantage request. Portfolio Lab has used ${n} of your ${LIM} free requests today. Refresh prices uses 1 for each ticker it updates.`}
 function renderQuota(){const t=quotaText();$('#quota').textContent=t;$('#quota2').textContent=t&&!offline?t+' Counted on this device\'s clock; requests other apps make with the same key count toward Alpha Vantage\'s limit too.':t}
 /* prices that Claude Code saved into this file, for when it is opened outside Claude */
 function embedded(){const el=document.getElementById('pl-data');if(!el)return null;
@@ -516,7 +575,11 @@ function embedded(){const el=document.getElementById('pl-data');if(!el)return nu
     return{tickers,prices:pr,tbill,savedAt:at,usage}}catch(e){return null}}
 function offlineText(){const th=offline.tickers.filter(s=>prices[s]).map(s=>prices[s].through).sort()[0],on=offline.savedAt?' on '+MON[+offline.savedAt.slice(5,7)-1]+' '+(+offline.savedAt.slice(8,10))+', '+offline.savedAt.slice(0,4):'';
   return `Prices through ${th?mlabel(th):'?'}, saved in this file by Claude Code${on}. For other tickers or newer months, ask Claude Code to refresh Portfolio Lab.`}
-function freshText(){if(offline)return offlineText();const th=st.tickers.filter(s=>prices[s]).map(s=>prices[s].through).sort()[0];if(!th)return'';const d=new Date();d.setMonth(d.getMonth()+1,0);return `Prices through ${mlabel(th)}. The next month adds itself automatically after ${MON[d.getMonth()]} ${d.getDate()}.`}
+/* the newest date among the tickers' current latest prices, or '' */
+function latestDate(){const ny=PLH.nyMonth(Date.now());return st.tickers.map(s=>PLH.mtdOf(prices[s],ny)).filter(Boolean).map(m=>m.date).sort().pop()||''}
+function freshText(){if(offline)return offlineText();const th=st.tickers.filter(s=>prices[s]).map(s=>prices[s].through).sort()[0];if(!th)return'';const d=new Date();d.setMonth(d.getMonth()+1,0);const ld=latestDate();
+  return ld?`Full months through ${mlabel(th)}. Latest prices ${dayLabel(ld)}. The next full month adds itself automatically after ${MON[d.getMonth()]} ${d.getDate()}.`
+    :`Prices through ${mlabel(th)}. The next month adds itself automatically after ${MON[d.getMonth()]} ${d.getDate()}.`}
 
 /* Mean-CVaR, same model as NVIDIA's cvar_optimizer.py */
 function cvarHist(losses,a){const s=losses.slice().sort((x,y)=>y-x),k=(1-a)*s.length,f=Math.floor(k+1e-9);let sum=0;for(let i=0;i<f;i++)sum+=s[i];if(k-f>1e-9)sum+=(k-f)*s[f];return sum/k}
@@ -543,12 +606,15 @@ function parseAV(p){
   if(p&&typeof p==='object'){
     if(p.error&&typeof p.error==='object'){const rl=/rate|limit|entitled|premium/i.test((p.error.type||'')+' '+(p.error.message||''));throw{code:'av',rateLimited:rl,message:rl?'Alpha Vantage free-plan limit reached for now. Try Refresh prices in a minute (free plans allow about 25 requests a day).':String(p.error.message||'Alpha Vantage error')}}
     const m=p.Information||p.Note||p['Error Message'];if(m)throw{code:'av',rateLimited:/rate limit|requests per|spreading out/i.test(m),message:String(m)};
-    const ts=p['Monthly Adjusted Time Series'];if(ts)return finish(Object.entries(ts).map(([d,v])=>[d.slice(0,7),+v['5. adjusted close']]));
+    const ts=p['Monthly Adjusted Time Series'];if(ts)return splitFinish(Object.entries(ts).map(([d,v])=>[d,+v['5. adjusted close']]));
     p=JSON.stringify(p)}
   const lines=String(p||'').trim().split(/\r?\n/),h=lines[0].split(',').map(x=>x.trim().toLowerCase()),ai=h.indexOf('adjusted close'),di=h.indexOf('timestamp');
   if(ai<0||di<0)throw{code:'av',message:String(p||'Empty reply').slice(0,160)};
-  return finish(lines.slice(1).map(l=>{const c=l.split(',');return[(c[di]||'').slice(0,7),+c[ai]]}));
+  return splitFinish(lines.slice(1).map(l=>{const c=l.split(',');return[c[di]||'',+c[ai]]}));
 }
+/* one reply's rows ([date, adjusted close]) become the finished months, exactly as finish() has always kept them, plus
+   .live: the month in progress as {date, adj}, or null. The month follows New York time. */
+function splitFinish(raw){const sp=PLH.splitReply(raw,curMon(),PLH.nyMonth(Date.now())),d=finish(sp.rows);d.live=sp.live;return d}
 function finish(rows){
   rows=rows.filter(r=>/^\d{4}-\d{2}$/.test(r[0])&&isFinite(r[1])&&r[1]>0&&r[0]<curMon()).sort((a,b)=>a[0]<b[0]?-1:1).slice(-241);
   if(rows.length<24)throw{code:'av',message:'Less than 2 years of monthly prices'};
@@ -572,14 +638,14 @@ async function fetchOnce(sym,force){
   let p=findCsv(texts)??findCsv(res.payload)??res.payload??texts.join('\n');
   if(typeof p==='string'&&/^\s*[{[]/.test(p))try{p=JSON.parse(p)}catch(e){}
   let d;try{d=parseAV(p)}catch(e){e.detail='payload '+typeof res.payload+(res.structuredContent?' +structured':'')+' · '+texts.length+' text blocks · '+(texts[0]||JSON.stringify(res.payload)||'').slice(0,200);throw e}
-  const rec={symbol:sym,dates:d.dates,adj:d.adj,through:d.dates.at(-1),fetchedAt:Date.now(),src:'Alpha Vantage'};
+  const rec={symbol:sym,dates:d.dates,adj:d.adj,through:d.dates.at(-1),fetchedAt:Date.now(),src:'Alpha Vantage',live:d.live||false};   /* the whole record is replaced on every fetch, live price included; false = this reply had no row for the month in progress */
   prices[sym]=rec;failed.delete(sym);
   if(db)try{await db.doc('prices/'+sym).set(rec)}catch(e){}
   return rec;
 }
-async function ensure(syms,force){
+async function ensure(syms,force,only){
   const done=prevMon(),old=s=>prices[s]&&prices[s].through<done;
-  const list=force==='auto'?syms.filter(s=>old(s)&&Date.now()-(prices[s].fetchedAt||0)>12*36e5):force?syms.filter(s=>!prices[s]||failed.has(s)||old(s)):syms.filter(s=>!prices[s]);
+  const list=only?only.slice():force==='auto'?syms.filter(s=>old(s)&&Date.now()-(prices[s].fetchedAt||0)>12*36e5):force?syms.filter(s=>!prices[s]||failed.has(s)||old(s)):syms.filter(s=>!prices[s]);
   if(force&&!list.length){if(force!=='auto')setStatus(freshText());return true}
   if(force==='auto')setStatus(`A new month is in: updating ${list.length} ticker${list.length>1?'s':''} to ${mlabel(done)}…`);
   for(let i=0;i<list.length;i++){
@@ -707,8 +773,41 @@ const recalc=()=>{clearTimeout(calcT);calcT=setTimeout(compute,120)};
 
 /* render */
 function holdings(){const o=last.syms.map((s,j)=>[s,last.w[j]]).filter(x=>x[1]>.004).sort((a,b)=>b[1]-a[1]);if(last.cash>.004)o.push([last.tbOn?'Cash (T-bills)':'Cash',last.cash]);return o}
+/* This month so far: latest prices against each ticker's last full-month close. A partial month, shown beside the
+   results and never used in them: the optimizer, the figures, the tests and the outcome range see finished months only. */
+function mtdNow(withHold){
+  if(offline)return null;const L=last,mixes=[];
+  if(L)mixes.push({name:'optimized_mix',w:wByOf(L.syms,L.w),cash:L.cash},{name:'equal_split',w:Object.fromEntries(L.syms.map(s=>[s,1/L.syms.length])),cash:0});
+  const ny=PLH.nyMonth(Date.now());
+  if(prices.SPY&&(st.tickers.includes('SPY')||PLH.liveCurrent(prices.SPY,ny)))mixes.push({name:'spy',w:{SPY:1},cash:0});   /* SPY saved from before but no longer one of the tickers isn't refreshed, so it isn't shown */
+  if(withHold&&L){const h=holdNow();if(h)mixes.push({name:'what_you_hold',w:wByOf(L.syms,h.w),cash:h.cash})}
+  return PLH.monthSoFar(prices,st.tickers,ny,tb&&tb.vals.length?tb.vals[tb.vals.length-1]:NaN,mixes)}
+/* the same, as Claude reads it. Holdings go in only for Ask Claude (withHold), never into anything saved. */
+function mtdBlock(withHold){
+  const m=mtdNow(withHold);if(!m)return null;
+  const mx=k=>{const x=m.mixes[k];return x.missing?{not_available:'no latest price for '+x.missing.join(', ')}:r4(x.change)};
+  const o={as_of:m.as_of,note:"A partial month: latest prices against each ticker's last full-month close. Not used to pick the mix or in any other figure, and not a trend. Before any account fee; cash is an estimate from the latest Treasury bill rate.",
+    tickers:Object.fromEntries(Object.entries(m.tickers).map(([s,t])=>[s,{last_full_month:mlabel(t.last_month),last_full_month_close:t.last_close,latest_price:t.latest,latest_date:t.date,change:r4(t.change)}]))};
+  for(const k of['optimized_mix','equal_split','spy'])if(m.mixes[k])o[k]=mx(k);
+  if(m.not_refreshed.length)o.tickers_without_latest_price=m.not_refreshed;if(m.dates_differ)o.latest_dates_differ=true;
+  if(withHold&&m.mixes.what_you_hold)o.what_you_hold=mx('what_you_hold');
+  return o}
+function renderMtd(){
+  const box=$('#mtd'),m=mtdNow(true);if(!m){box.hidden=true;return}
+  const sp=x=>{const v=Math.abs(x*100).toFixed(1);return(v==='0.0'?'':x>=0?'+':'−')+v+'%'},h=holdNow(),names=[['optimized_mix','Your optimized mix'],['equal_split','Equal split'],['spy','SPY'],['what_you_hold','What you hold']];
+  $('#mtdh').textContent=`This month so far (through ${dayLabel(m.as_of)})`;
+  const mixRow=([k,name])=>{const x=m.mixes[k];if(!x)return'';
+    const usd=k==='what_you_hold'&&h&&h.unit==='usd'&&!x.missing?` <span class="note">(${x.change>=0?'+':'−'}${money(Math.abs(h.sum*x.change))} on ${money(h.sum)})</span>`:'';
+    return`<tr><td><b>${esc(name)}</b></td><td class="n">${x.missing?`<span class="note">No latest price for ${esc(x.missing.join(', '))}</span>`:esc(sp(x.change))+usd}</td></tr>`};
+  const ts=Object.entries(m.tickers),lm=[...new Set(ts.map(([,t])=>t.last_month))],lastHead=lm.length===1?mlabel(lm[0])+' close':'Last full-month close';
+  const cashUsed=Object.entries(m.mixes).some(([k,x])=>!x.missing&&((k==='optimized_mix'&&last&&last.cash>0)||(k==='what_you_hold'&&h&&h.cash>0)));
+  $('#mtdb').innerHTML=`<p class="note" style="margin:0">A partial month. It isn't used to pick your mix or in any other figure, and a few days aren't a trend.</p>
+    <div class="scroll"><table><thead><tr><th>Month to date</th><th class="n">Change</th></tr></thead><tbody>${names.map(mixRow).join('')}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Ticker</th><th class="n">${esc(lastHead)}</th><th class="n">Latest</th><th class="n">Change</th>${m.dates_differ?'<th>Latest date</th>':''}</tr></thead><tbody>${ts.map(([s,t])=>`<tr><td><b>${esc(s)}</b></td><td class="n">${esc(px(t.last_close))}${lm.length>1?` <span class="note">${esc(mlabel(t.last_month))}</span>`:''}</td><td class="n">${esc(px(t.latest))}</td><td class="n">${esc(sp(t.change))}</td>${m.dates_differ?`<td>${esc(dayLabel(t.date))}</td>`:''}</tr>`).join('')}</tbody></table></div>
+    <p class="note">${[m.not_refreshed.length?`No latest price yet for ${esc(m.not_refreshed.join(', '))}: press Refresh prices.`:'',m.dates_differ?'Some tickers were last refreshed on an earlier day, so each row shows its own date.':'',cashUsed?'Cash is an estimate: the latest Treasury bill rate for the days gone by.':'','Prices are adjusted for dividends and splits, and changes are before any account fee. Press Refresh prices for newer ones.'].filter(Boolean).join(' ')}</p>`;
+  box.hidden=false}
 function render(){
-  renderChips();renderPT();
+  renderChips();renderPT();renderMtd();
   if(!last){$('#finding').textContent=Object.keys(prices).length?'Add at least two tickers with prices to see your best mix':'Loading prices to find your best mix…';$('#figs').innerHTML='';$('#bars').innerHTML='<p class="note">Waiting for prices.</p>';$('#bump').textContent='';drawFront();drawBt();$('#btt').innerHTML='';renderHoldInputs();renderCompare();return}
   const h=holdings(),L=last;
   $('#finding').textContent=`Best mix for your risk dial: ${h.slice(0,3).map(([s,w])=>s+' '+Math.round(w*100)+'%').join(', ')}${h.length>3?' and '+(h.length-3)+' more':''}`;
@@ -785,9 +884,10 @@ function renderChips(){
   $('#chips').innerHTML=st.tickers.map(s=>`<span class="chip${failed.has(s)?' bad':prices[s]?'':' wait'}" title="${esc(failed.get(s)||'')}">${esc(s)}<button type="button" data-x="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`).join('');
 }
 function renderPT(){
-  const rows=st.tickers.map(s=>{const p=prices[s];return`<tr><td><b>${esc(s)}</b></td><td>${p?esc(mlabel(p.dates[0])):''}</td><td>${p?esc(mlabel(p.through)):''}</td><td class="n">${p?p.dates.length:''}</td><td>${esc(failed.get(s)||(p?(p.src||'Alpha Vantage')+', saved '+new Date(p.fetchedAt).toLocaleDateString():'Waiting'))}</td></tr>`}).join('');
-  const cashRow=`<tr><td><b>Cash</b></td><td>${tb?esc(mlabel(tb.dates[0])):''}</td><td>${tb?esc(mlabel(tb.through)):''}</td><td class="n">${tb?tb.dates.length:''}</td><td>${esc(tb?'3-month Treasury bill rate, Alpha Vantage':(tbErr||'Treasury bill rates load with your prices'))}</td></tr>`;
-  $('#pt').innerHTML=`<thead><tr><th>Ticker</th><th>From</th><th>Through</th><th class="n">Months</th><th>Source</th></tr></thead><tbody>${rows}${cashRow}</tbody>`;
+  const ny=PLH.nyMonth(Date.now()),lat=p=>{const m=PLH.mtdOf(p,ny);return m?dayLabel(m.date)+' · '+px(m.latest):'—'};
+  const rows=st.tickers.map(s=>{const p=prices[s];return`<tr><td><b>${esc(s)}</b></td><td>${p?esc(mlabel(p.dates[0])):''}</td><td>${p?esc(mlabel(p.through)):''}</td><td class="n">${p?p.dates.length:''}</td><td>${esc(p?lat(p):'')}</td><td>${esc(failed.get(s)||(p?(p.src||'Alpha Vantage')+', saved '+new Date(p.fetchedAt).toLocaleDateString():'Waiting'))}</td></tr>`}).join('');
+  const cashRow=`<tr><td><b>Cash</b></td><td>${tb?esc(mlabel(tb.dates[0])):''}</td><td>${tb?esc(mlabel(tb.through)):''}</td><td class="n">${tb?tb.dates.length:''}</td><td>—</td><td>${esc(tb?'3-month Treasury bill rate, Alpha Vantage':(tbErr||'Treasury bill rates load with your prices'))}</td></tr>`;
+  $('#pt').innerHTML=`<thead><tr><th>Ticker</th><th>From</th><th>Full months through</th><th class="n">Months</th><th>Latest</th><th>Source</th></tr></thead><tbody>${rows}${cashRow}</tbody>`;
 }
 function ticks(a,b,n){const raw=(b-a)/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),st2=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw),out=[];for(let v=Math.ceil(a/st2)*st2;v<=b+1e-12;v+=st2)out.push(+v.toFixed(10));return out}
 const fsvg=$('#front'),bsvg=$('#bt');
@@ -913,7 +1013,7 @@ function renderHoldInputs(){
   $('#hgrid').innerHTML=[...st.tickers,'CASH'].map(s=>{const v=hold[s],id='h-'+s;return`<div><label for="${esc(id)}">${s==='CASH'?'Cash':esc(s)}</label><div class="dol${pc?' suf':''}"><span>${pc?'%':'$'}</span><input id="${esc(id)}" data-h="${esc(s)}" type="text" inputmode="decimal" autocomplete="off" value="${v>0?esc(fmtIn(v)):''}"></div></div>`}).join('');
 }
 function renderCompare(){
-  renderDecUI();
+  renderDecUI();renderMtd();
   const out=$('#hout'),h=holdNow(),L=last,notes=[];
   const pending=Object.keys(hold).filter(k=>k!=='CASH'&&hold[k]>0&&(!L||!L.syms.includes(k)));
   if(pending.length)notes.push(`Left out because ${pending.length>1?'they have':'it has'} no prices here yet: ${pending.join(', ')}. To include a holding, add it as a ticker above.`);
@@ -1065,6 +1165,7 @@ How to answer:
 - stress_tests show how today's weights would have come through three hard periods, rebalanced monthly. Where a period is inside months_used, the mix was picked with hindsight of it; say so.
 - If outcome_range says in_todays_dollars, its amounts are after the assumed inflation. A goal's share of replays is not a probability of what will happen: the replays reuse past months and lean optimistic.
 - A drift_alert lists holdings that differ from the optimized mix by the person's own threshold. It's a difference to look at, not a signal to trade.
+- this_month_so_far is a partial month: latest prices against each ticker's last full-month close. It isn't part of the optimization or any other figure, and a few days shouldn't be read as a trend. Say so if you mention it.
 - Figures are after the yearly account fee in the settings, if one is set. Fund expense ratios are already in the prices, so they're counted. A one-time cost of a move (trading costs, taxes) lowers the after-move walk-forward line and outcome range from the start.
 - Fractions are decimals: 0.125 means 12.5%. avg_return_worst_5pct_of_months is the average return in the worst 5% of months, a negative number.
 - Explain in plain words for someone who isn't a finance expert. Keep answers under about 180 words unless asked for more. Plain text only: short paragraphs, or lines starting with "- ". No headings, tables or bold.
@@ -1095,7 +1196,7 @@ function toolResultsNow(){
   const L=last,o=modelSummary(L,st);
   o.walk_forward=L.bt?{...btSumOf(L.bt),how:'Every 12 months the optimizer re-picks weights using only the 5 years before that date, then holds them, so it never sees the months it is tested on.'}:L.btPending?'still running':'not enough shared history (it needs about 7 years)';
   o.outcome_range=proj?{...projSumOf(proj),how:'2,000 replays of the same months in 12-month chunks'}:'no amount entered';
-  o.stress_tests=stressSaved(L);
+  o.stress_tests=stressSaved(L);const soFar=mtdBlock(true);if(soFar)o.this_month_so_far=soFar;
   o.tickers=tickerFigs(L);o.last_month_returns=(lm=>({month:mlabel(lm.month),before_account_fee:true,returns:Object.fromEntries(Object.entries(lm.returns).map(([k,v])=>[k,r4(v)]))}))(lastMonthOf(L));
   const h=holdNow();
   if(h){o.what_you_hold={entered_as:h.unit==='pct'?'percent':'dollars',...(h.unit==='usd'?{total_dollars:Math.round(h.sum)}:{}),weights:wOf(L.syms,h),figures:figOf(stats(portRC(L.Rs,L.rcs,h.w,h.cash))),walk_forward_kept_fixed:btOf(holdSeries(h)?.sum)};
@@ -1273,8 +1374,8 @@ function resultsDoc(L){
 function saveResults(){
   clearTimeout(resT);if(!db||!last||last.btPending)return;const my=runId;
   resT=setTimeout(async()=>{const L=last;if(!L||my!==runId)return;if(!await riskLadder(L,my)||my!==runId)return;
-    const doc=resultsDoc(L),key=JSON.stringify(doc);if(key===resLast)return;resLast=key;doc.saved=new Date().toISOString();
-    resW=resW.then(async()=>{await db.doc('results/latest').set(doc);const h=await db.doc('history/'+doc.month_of_prices).get().catch(()=>null);
+    const doc=resultsDoc(L),soFar=mtdBlock(false),key=JSON.stringify([doc,soFar]);if(key===resLast)return;resLast=key;doc.saved=new Date().toISOString();
+    resW=resW.then(async()=>{await db.doc('results/latest').set(soFar?{...doc,this_month_so_far:soFar}:doc);const h=await db.doc('history/'+doc.month_of_prices).get().catch(()=>null);
       await db.doc('history/'+doc.month_of_prices).set({...doc,month:doc.month_of_prices,first_saved:h&&h.exists&&h.data().first_saved||doc.saved});
       const all=await db.collection('history').get(),ids=all.docs.map(d=>d.id).filter(x=>/^\d{4}-\d{2}$/.test(x)).sort();
       for(const id of ids.slice(0,Math.max(0,ids.length-36)))await db.doc('history/'+id).delete();await loadHistory()}).catch(()=>{})},2500)}
@@ -1318,7 +1419,29 @@ async function addTicker(){
 $('#tadd').addEventListener('click',addTicker);$('#tfind').addEventListener('click',findTicker);
 $('#srch').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;$('#tin').value=b.dataset.add;addTicker()});$('#tin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTicker()}});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;st.tickers=st.tickers.filter(s=>s!==b.dataset.x);failed.delete(b.dataset.x);if($('#status').textContent.includes(b.dataset.x))setStatus('');saveSettings();compute()});
-$('#refresh').addEventListener('click',async()=>{if(busy)return;busy=true;$('#refresh').disabled=true;$('#refmsg').textContent='Refreshing…';await ensure(st.tickers,true);await ensureTbill();labels();renderPT();$('#refmsg').textContent='';$('#refresh').disabled=false;busy=false;compute()});
+/* a fingerprint of the finished months, to tell whether a refresh changed anything the math uses */
+const seriesSig=()=>JSON.stringify([st.tickers.map(s=>{const p=prices[s];return p?[p.dates.length,p.dates[0],p.through,p.adj.reduce((a,b)=>a+b,0)]:null}),tb?[tb.dates.length,tb.through]:null]);
+$('#refresh').addEventListener('click',async()=>{if(busy)return;busy=true;$('#refresh').disabled=true;const msg=$('#refmsg');msg.textContent='Refreshing…';
+  let changed=true;
+  try{
+    if(!mcp){await ensure(st.tickers,true);await ensureTbill();msg.textContent=''}
+    else{
+      const before=seriesSig(),t0=Date.now(),done=prevMon(),tbDue=!(tb&&tb.through>=done),LIM=PLH.LIMIT;
+      const plan=PLH.refreshPlan(st.tickers.map(s=>{const p=prices[s];return{sym:s,has:!!p,failed:failed.has(s),old:!!p&&p.through<done,pasted:!!p&&p.src==='Pasted',legacy:!!p&&p.live===undefined,fetchedAt:p?p.fetchedAt||0:0}}),t0,LIM-PLH.usedOn(usage,PLH.day()),tbDue?1:0);
+      const ok=plan.fetch.length?await ensure(st.tickers,true,plan.fetch):true;
+      if(ok)await ensureTbill();
+      const got=plan.fetch.filter(s=>prices[s]&&prices[s].fetchedAt>=t0&&!failed.has(s)).length,waiting=plan.skipped,parts=[];
+      if(got)parts.push(`Updated ${got} ticker${got===1?'':'s'}.`);
+      if(plan.fresh.length&&(got||waiting.length))parts.push(`${plan.fresh.length} ${plan.fresh.length===1?'was':'were'} already up to date.`);
+      if(waiting.length)parts.push(`${waiting.join(', ')} didn't fit in today's ${LIM} free Alpha Vantage requests and will update tomorrow.`);
+      if(!plan.fetch.length&&!waiting.length)parts.push('Already up to date. New prices come in after 6 PM New York time on trading days.');
+      msg.textContent=parts.join(' ');
+      changed=seriesSig()!==before;
+      if(!st.tickers.some(s=>failed.has(s))&&ok)setStatus(freshText());
+    }
+  }finally{labels();renderPT();renderQuota();$('#refresh').disabled=false;busy=false}
+  /* the mix is recomputed only when the finished months changed; otherwise only the month-to-date displays move */
+  if(changed)compute();else{renderMtd();saveResults()}});
 $('#usecsv').addEventListener('click',async()=>{
   try{const lines=$('#csv').value.trim().split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim())),hd=lines[0].slice(1).map(x=>x.toUpperCase());
     if(!hd.length)throw 0;const got=[];

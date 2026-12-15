@@ -2,6 +2,20 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-14
+
+Latest prices for the month in progress, in the Claude app.
+
+- **Refresh prices brings in the latest prices.** Alpha Vantage's monthly series has a row for the month in progress, dated its latest trading day. Refresh prices now fetches it for each ticker and saves it beside the finished months
+- **This month so far.** A new panel under your mix shows each ticker's last full-month close, latest price and change, and the month to date for your optimized mix, an equal split, SPY and, if you entered them, what you hold. Cash is an estimate from the latest Treasury bill rate for the days gone by
+- **Kept out of the math.** Your mix and every other figure still use finished months only. A partial month never enters the monthly returns, and a refresh that brings no new finished month recomputes nothing
+- **Careful with your free requests.** Refresh uses 1 request for each ticker it updates. It skips tickers fetched since the latest 6 PM New York close on a trading day, and it never goes past 25 a day: if your tickers don't all fit, the oldest prices update first and a note says which ones wait until tomorrow. Opening the app is unchanged and fetches nothing mid-month
+- The Prices table has a **Latest** column, the status line shows both dates ("Full months through Nov 2026. Latest prices Dec 11, 2026."), and Prices and method explains the month in progress
+- Ask Claude and the results saved for a chat gain `this_month_so_far`, marked as a partial month and not a trend. The saved copy never includes what you hold, and the monthly snapshots and saved runs don't get it
+- Every fetch replaces a ticker's whole saved series, because adjusted closes are rewritten after a dividend or split, and a latest price is only compared with the last full-month close from the same reply. The month in progress follows New York time, and a failed fetch never deletes saved prices
+- Latest prices are for the Claude app for now. The Claude Code page and pasted prices show finished months only, and the Claude Code price loader is unchanged
+- New checks cover splitting a reply (the month in progress never lands in the finished months, a December price is ignored in January, the row moves over exactly once at month end), a series rewritten after a dividend, the refresh plan and its daily limit, and that the saved month-to-date block has no holdings
+
 ## [1.5.0] - 2026-12-13
 
 Five additions that make the app quicker to start with and more useful to come back to.
