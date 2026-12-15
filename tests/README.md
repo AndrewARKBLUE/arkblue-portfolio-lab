@@ -5,13 +5,13 @@ These scripts are for developers. The plugin never runs them, and GitHub runs th
 | Script | What it checks |
 | --- | --- |
 | `make_cases.py` | Writes `cases.json`: 18 reference answers from CVXPY, a standard Python optimization library, using the HiGHS solver |
-| `check_optimizer.js` | Loads the optimizer functions and the bundled javascript-lp-solver straight from `skills/portfolio-lab/assets/portfolio-lab.html` and compares each answer with CVXPY's |
-| `check_page.js` | Checks that the page loads nothing from other websites and that its bundled solver works |
+| `check_optimizer.js` | Loads the optimizer functions and the bundled javascript-lp-solver straight from the app page (skills/portfolio-lab/assets/portfolio-lab.html) and compares each answer with CVXPY's |
+| `check_page.js` | Checks that the page loads nothing from other websites, that its bundled solver works and holds no code for files or other programs, and that the page has no very long line and no word that reads as an oversized shell brace list, which the plugin directory's validator refuses |
 | `check_helpers.js` | Checks the page's helpers for the free-request counter, the comparison with what you hold now (weights from dollars or percent), testing a decision (moves, new money, selling to cash, amounts above what you hold, plain reasons when a move can't be tested), adding money without selling (every dollar placed, nothing sold, the biggest gaps filled first, and no other split of the same money ending closer), a one-time cost, what changed since last month, importing holdings (sample Fidelity, Schwab and Vanguard positions files with made-up numbers, plain lines, totals across accounts, cash funds, what is left out, and that account numbers are never kept), stress periods, goals and their monthly amounts, today's dollars, drift, latest prices (New York time, splitting a reply so the month in progress never lands in the finished months, a December price ignored in January, the month-end rollover, a series rewritten after a dividend, the month-to-date math, and the refresh plan with its 6 PM cutoff and daily limit), doubting past winners (averages move exactly that far, each ticker's months keep their shape, the input is never changed) and the spreadsheet export (sections, columns, number formats) |
 | `check_ask.js` | Checks Ask Claude as written in the page: its ground rules (no buy, sell or hold advice; past results don't predict future returns; taxes and fees), that its tools only read results, run what-ifs or work out a new-money split and stay within the platform's size limits, its messages when Claude can't answer, that the results saved for a chat leave out what you hold (the month-to-date block included, run with made-up holdings), and that the skill declares `sample` |
-| `check_loader.py` | Runs the Claude Code price loader against a stand-in for Alpha Vantage: first build, no re-download in the same month, added and removed tickers, unknown tickers, the rate limit, a rejected key, a missing key, the daily request count, the certificate fix message for Windows, Mac and Linux, the optional certifi certificate list, and that the key is never printed |
+| `check_loader.py` | Runs the Claude Code price loader against a stand-in for Alpha Vantage: first build, no re-download in the same month, added and removed tickers, unknown tickers, the rate limit, a rejected key, a missing key, the daily request count, the certificate fix message for Windows, Mac and Linux, the optional certifi certificate list, writing into a folder given with `--out`, and that the key is never printed or read from the environment |
 | `check_mcp_client.py` | Runs the page builder against a stand-in for Alpha Vantage's MCP server on this computer: the handshake, session id, replies as JSON or server-sent events, tool errors, the rate limit and a rejected key |
-| `check_mcp_server.py` | Runs the plugin's built-in Claude Code tool: the MCP handshake over stdio, its two tools, the key from the plugin's settings or the terminal, a missing or rejected key, and that the key never appears in a tool result |
+| `check_plugin.js` | Checks the plugin's manifest and layout: the version is the same in the manifest, the app, the page builder and the changelog; the plugin declares no hooks, local MCP servers or saved settings, so it starts nothing by itself; the page builder is its only script; the README and license are there; every file is of a kind and size the plugin directory accepts; and the docs don't write the app page's file name as code, because the directory's validator then reads the page as a shell script |
 
 ```bash
 cd tests
@@ -23,7 +23,7 @@ node check_helpers.js           # PASS or FAIL for each helper check
 node check_ask.js               # PASS or FAIL for each Ask Claude check
 python check_loader.py          # PASS or FAIL for each loader check
 python check_mcp_client.py      # PASS or FAIL for each connection check
-python check_mcp_server.py      # PASS or FAIL for each built-in tool check
+node check_plugin.js            # PASS or FAIL for each manifest and layout check
 ```
 
 None of the checks use the network or a real API key. The Node.js scripts read the page itself, so they test the exact code people run.

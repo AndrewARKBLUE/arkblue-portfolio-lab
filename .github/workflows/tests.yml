@@ -55,6 +55,6 @@ jobs:
         working-directory: tests
         run: python check_mcp_client.py
 
-      - name: Check the built-in Claude Code tool
+      - name: Check the plugin's manifest and layout
         working-directory: tests
-        run: python check_mcp_server.py
+        run: node check_plugin.js

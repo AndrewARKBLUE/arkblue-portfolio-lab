@@ -2,6 +2,19 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-15
+
+Changes that Anthropic's plugin directory asks for before it will list a plugin. The app in the Claude app works as before.
+
+- **Claude Code: you now run the page builder yourself.** The built-in tool that Claude Code started in the background is gone, and so is the plugin setting that held your Alpha Vantage key. Ask Claude to set up or refresh Portfolio Lab and it gives you one command for your own terminal. The page builder asks for your key with hidden typing, sends it only to Alpha Vantage and never saves it. The plugin now starts nothing on your computer by itself
+- A key saved in the plugin's settings by an earlier version is no longer read
+- `--out` also takes a folder, and the page builder writes the page and its data file there
+- The bundled solver (javascript-lp-solver 0.4.24) leaves out two parts the app never called: its converter for the LP text format, and its bridge to the separate lp_solve program, which was the only code that touched files or other programs. Its one very long line is wrapped. The solving code is unchanged and still matches CVXPY on all 18 reference cases
+- The page with saved prices now says the page builder saved them
+- `plugin.json` drops the unused `network` field
+- The docs write the page's file name as plain text, and one README screenshot is saved again with the same pixels
+- New checks: the version is the same in every file, the plugin declares nothing that starts on its own, the page holds no code for files or other programs, and it has no line or word of a kind the directory's validator can't read
+
 ## [1.6.0] - 2026-12-14
 
 Latest prices for the month in progress, in the Claude app.

@@ -8,7 +8,7 @@ Useful details: what you found, how to reproduce it, and which version of the pl
 
 ## Never share your API key
 
-Portfolio Lab never asks for your Alpha Vantage API key and never stores it. The key lives in your Alpha Vantage connector in Claude. Don't paste it into an issue, a pull request or a chat with anyone, including the maintainer. If you think your key was exposed, get a new one from [Alpha Vantage](https://www.alphavantage.co/support/#api-key) and reconnect the connector.
+Portfolio Lab never asks for your Alpha Vantage API key in a chat and never stores it. In the Claude app the key lives in your Alpha Vantage connector. In Claude Code you type it at the page builder's hidden prompt, in your own terminal. Don't paste it into an issue, a pull request or a chat with anyone, including the maintainer. If you think your key was exposed, get a new one from [Alpha Vantage](https://www.alphavantage.co/support/#api-key) and reconnect the connector.
 
 ## Supported versions
 

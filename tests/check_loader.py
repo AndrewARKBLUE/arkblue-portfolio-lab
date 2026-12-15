@@ -52,7 +52,7 @@ def server(limit_after=None, bad_key=False):
 
 
 def run(args, fetch, key=KEY, typed=None):
-    """key: as the built-in tool passes it. typed: run as if from a terminal, typing this at the hidden prompt."""
+    """key: passed straight in. typed: run as if from a terminal, typing this at the hidden prompt."""
     calls.clear()
     L.fetch_text = fetch
     prompts = []
@@ -143,6 +143,12 @@ def main():
         code, out = run(['--out', str(Path(tmp) / 'env.html')], server(), typed='')
         os.environ.pop('ALPHAVANTAGE_API_KEY', None)
         check('a key set in the environment is never read', code == 2 and not calls, out)
+
+        folder = Path(tmp) / 'a folder'
+        folder.mkdir()
+        code, out = run(['--out', str(folder)], server())
+        check('--out with a folder writes the page and its data file there', code == 0 and embedded(folder / 'portfolio-lab.html')['tickers'] == L.DEFAULT
+              and (folder / 'portfolio-lab-data.json').exists() and len(calls) == 11, out)
 
         def no_certs(params):
             calls.append(dict(params))

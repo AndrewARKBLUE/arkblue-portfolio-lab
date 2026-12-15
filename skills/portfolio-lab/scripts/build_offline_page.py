@@ -8,15 +8,16 @@ user's own key, and writes them into a copy of the app. The copy opens in any we
 without Claude. Prices are also kept in a small data file next to the page, so later runs only
 download months and tickers that are new.
 
-The key comes from Portfolio Lab's built-in Claude Code tool (which gets it from the plugin's masked
-setting) or, when you run this file yourself, from a hidden prompt. It is sent only to Alpha Vantage,
-and never printed or saved. Python 3.8+ standard library only; nothing to install. If certifi is
+You run this file yourself, in your own terminal. It asks for your key at a hidden prompt, sends it
+only to Alpha Vantage, and never prints or saves it. Nothing in the plugin starts it for you.
+Python 3.8+ standard library only; nothing to install. If certifi is
 installed, its list of trusted certificates is used too (see cert_help for when that matters).
 
 Usage:
   python3 build_offline_page.py                         # default tickers, ./portfolio-lab.html
   python3 build_offline_page.py --tickers VOO,QQQ,AAPL  # choose tickers (replaces the list)
   python3 build_offline_page.py --add TSLA --remove XOM # change the saved list
+  python3 build_offline_page.py --out ~/Desktop         # write the page into another folder
   python3 build_offline_page.py --check                 # is Python fine and is the app file there?
 """
 import argparse, csv, datetime as dt, getpass, io, json, re, ssl, sys, time, urllib.error, urllib.parse, urllib.request
@@ -38,7 +39,7 @@ def cert_help():
     head = "Python couldn't check the security certificate of Alpha Vantage's server, so nothing was downloaded. "
     certifi = ("run this in a terminal: python3 -m pip install --user certifi (use py -m in place of python3 -m "
                "if that's how you run Python). Portfolio Lab then uses certifi's list of trusted certificates too. "
-               "Then try again; in Claude Code, restart Claude Code first.")
+               "Then run the page builder again.")
     if sys.platform == 'win32':
         return (head + "On Windows this is common: Python trusts only the certificates already in the Windows "
                 "certificate store, and that can miss the one this server needs. To fix it, " + certifi)
@@ -152,7 +153,7 @@ class Session:
 
     def start(self):
         r = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {},
-                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.6.0'}})
+                                        'clientInfo': {'name': 'portfolio-lab', 'version': '1.7.0'}})
         self.version = r.get('protocolVersion') or PROTOCOL
         self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 
@@ -325,17 +326,19 @@ def build_page(data, out):
 
 
 def main(argv=None, key=None):
-    """key: given by the built-in Claude Code tool ('' when none is saved). None: ask in the terminal."""
+    """key: None asks in the terminal, with hidden typing. The tests pass one in directly."""
     ap = argparse.ArgumentParser(description='Build Portfolio Lab with real Alpha Vantage prices saved inside the page.')
     ap.add_argument('--tickers', help='comma-separated tickers; replaces the saved list')
     ap.add_argument('--add', help='tickers to add to the saved list')
     ap.add_argument('--remove', help='tickers to remove from the saved list')
-    ap.add_argument('--out', default='portfolio-lab.html', help='where to write the page (default: ./portfolio-lab.html)')
+    ap.add_argument('--out', default='portfolio-lab.html', help='the folder to write the page in, or a full file name (default: portfolio-lab.html in the current folder)')
     ap.add_argument('--refresh', action='store_true', help='download every ticker again, even if its prices are current')
     ap.add_argument('--check', action='store_true', help='only check Python and the app file')
     a = ap.parse_args(argv)
 
     out = Path(a.out).expanduser().resolve()
+    if out.is_dir():
+        out = out / 'portfolio-lab.html'
     if not a.check and not out.parent.is_dir():
         raise SystemExit(f'Folder not found: {out.parent}')
     data_file = out.with_name(out.stem + '-data.json')

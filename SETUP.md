@@ -55,24 +55,24 @@ After that, prices are saved, and each finished month is added automatically whe
 
 ## Using Portfolio Lab in Claude Code
 
-Claude Code has no artifacts, so Portfolio Lab becomes a page file that you open in your web browser. A small tool built into the plugin gets prices from Alpha Vantage's own MCP server, the server behind the Alpha Vantage connector, with your key, and saves them inside the page.
+Claude Code has no artifacts, so Portfolio Lab becomes a page file that you open in your web browser. The plugin includes a small page builder that you run yourself, in your own terminal. It gets prices from Alpha Vantage's own MCP server, the server behind the Alpha Vantage connector, with your key, and saves them inside the page. The plugin starts nothing on your computer by itself.
 
 1. Get a free Alpha Vantage key (Step 1).
 2. Install the plugin: run `/plugin marketplace add AndrewARKBLUE/arkblue-portfolio-lab`, then `/plugin install arkblue-portfolio-lab@arkblue`.
-3. Save your key in the plugin's settings. Claude Code asks for it when you turn the plugin on, or run `/plugin configure arkblue-portfolio-lab@arkblue`. Paste the key into the masked box, save, and restart Claude Code. Claude Code keeps it in your system's secure storage. Never paste the key into the chat.
-4. Ask: **Set up Portfolio Lab.** The tool writes `portfolio-lab.html` and `portfolio-lab-data.json` (the saved prices) to your project folder, using about 11 Alpha Vantage requests the first time.
-5. Open `portfolio-lab.html` in your browser. Claude can open it for you.
+3. Ask: **Set up Portfolio Lab.** Claude gives you one command to copy, with your folder and tickers filled in.
+4. Paste the command into a terminal window of your own, not into the chat. When it asks for your Alpha Vantage key, paste the key and press Enter. Nothing shows as you type, and the key is sent only to Alpha Vantage and never saved. The page builder writes the page, portfolio-lab.html, and `portfolio-lab-data.json` (the saved prices) to your project folder, using about 11 Alpha Vantage requests the first time.
+5. Open the page in your browser. Claude can open it for you.
 
-Later, ask **Refresh Portfolio Lab** after a month ends, or **Add VOO to Portfolio Lab** to change tickers. Only new months and new tickers are downloaded.
+Later, ask **Refresh Portfolio Lab** after a month ends, or **Add VOO to Portfolio Lab** to change tickers, and run the command Claude gives you. Only new months and new tickers are downloaded. Never paste your key into the chat.
 
-The tool needs Python 3.8 or later, run as `python3`, and uses only Python's standard library. The page with saved prices does all the app's math and every setting, and cash earns the Treasury bill rate. It can't download prices or look up tickers itself, and settings reset when you reopen it.
+The page builder needs Python 3.8 or later and uses only Python's standard library. The page with saved prices does all the app's math and every setting, and cash earns the Treasury bill rate. It can't download prices or look up tickers itself, and settings reset when you reopen it.
 
 **On Windows**, two things can come up the first time:
 
-- **`python3` isn't found, or Windows says Python was not found.** Windows doesn't come with Python. Type `python3` in PowerShell: if Python isn't installed, Windows opens its Microsoft Store page. Install it, open a new terminal, check that `python3 --version` shows a version, then restart Claude Code.
-- **"Python couldn't check the security certificate of Alpha Vantage's server."** Python on Windows trusts only the certificates already in the Windows certificate store, which can miss the one Alpha Vantage's server needs. Run `python3 -m pip install --user certifi` once, then restart Claude Code. Portfolio Lab then uses certifi's list of trusted certificates too. The README's "On Windows" section has another fix for people who'd rather not install certifi.
+- **Windows says Python was not found.** Windows doesn't come with Python. Type `python3` in PowerShell: if Python isn't installed, Windows opens its Microsoft Store page. Install it, open a new terminal and check that `python3 --version` shows a version.
+- **"Python couldn't check the security certificate of Alpha Vantage's server."** Python on Windows trusts only the certificates already in the Windows certificate store, which can miss the one Alpha Vantage's server needs. Run `python3 -m pip install --user certifi` once, then run the page builder again. Portfolio Lab then uses certifi's list of trusted certificates too.
 
-**If the tool still can't start** because `python3` isn't available, you can build the same page yourself from a terminal. The README's "Run it without Claude" section has the steps; the page builder asks for your key with hidden typing.
+The README's "Run it without Claude" section lists the page builder's options, if you'd rather type the command yourself.
 
 Without a key or without Python, Claude saves the basic version instead: the same page with no prices in it. Paste monthly prices from a spreadsheet under **Prices and method** (a date column, then one column per ticker) and every chart works. It can't download prices, look up tickers, earn a Treasury rate on cash or keep anything after you close it.
 

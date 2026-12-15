@@ -1,8 +1,8 @@
 {
   "name": "arkblue-portfolio-lab",
   "displayName": "Portfolio Lab",
-  "version": "1.6.0",
-  "description": "Builds you a personal portfolio app inside Claude. Pick any stocks or ETFs, set how much downside you can stomach, and get the mix with the best return for that risk using the Mean-CVaR method from NVIDIA's portfolio optimization developer example, with dollar amounts, an outcome range and a walk-forward backtest. Import your holdings from a brokerage file, ask Claude about your mix, test a decision, split new money without selling, stress-test it against past crashes, set a goal, and get a monthly check-in. Uses your own free Alpha Vantage key through Alpha Vantage's connector; in Claude Code it saves real prices inside a page you open in your browser.",
+  "version": "1.7.0",
+  "description": "Builds you a personal portfolio app inside Claude. Pick any stocks or ETFs, set how much downside you can stomach, and get the mix with the best return for that risk using the Mean-CVaR method from NVIDIA's portfolio optimization developer example, with dollar amounts, an outcome range and a walk-forward backtest. Import your holdings from a brokerage file, ask Claude about your mix, test a decision, split new money without selling, stress-test it against past crashes, set a goal, and get a monthly check-in. Uses your own free Alpha Vantage key through Alpha Vantage's connector; in Claude Code, a page builder you run saves real prices inside a page you open in your browser.",
   "author": {
     "name": "Andrew Choma",
     "url": "https://github.com/AndrewARKBLUE"
@@ -20,29 +20,5 @@
     "cvar",
     "alpha-vantage",
     "claude-code"
-  ],
-  "network": {
-    "hosts": [
-      "mcp.alphavantage.co"
-    ]
-  },
-  "userConfig": {
-    "alphavantage_api_key": {
-      "type": "string",
-      "title": "Alpha Vantage API key",
-      "description": "Your free key from https://www.alphavantage.co/support/#api-key. Claude Code uses it to save real prices in your Portfolio Lab page, sending it only to Alpha Vantage's own MCP server (mcp.alphavantage.co). It is kept in your system's secure storage. In the Claude app you can leave this empty: the Alpha Vantage connector holds your key there.",
-      "sensitive": true
-    }
-  },
-  "mcpServers": {
-    "portfolio-lab": {
-      "command": "python3",
-      "args": [
-        "${CLAUDE_PLUGIN_ROOT}/skills/portfolio-lab/scripts/mcp_server.py"
-      ],
-      "env": {
-        "PORTFOLIO_LAB_AV_KEY": "${user_config.alphavantage_api_key}"
-      }
-    }
-  }
+  ]
 }

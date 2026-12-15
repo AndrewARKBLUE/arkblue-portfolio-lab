@@ -1,5 +1,6 @@
 // Checks that Portfolio Lab's page is self-contained: no scripts, styles, fonts, images or frames
-// from other websites, and the bundled javascript-lp-solver loads and solves a small problem.
+// from other websites, the bundled javascript-lp-solver loads, solves a small problem and holds no code
+// for files or other programs, and the page has nothing the plugin directory's validator can't read.
 // Usage: node check_page.js
 const fs = require('fs');
 const path = require('path');
@@ -37,6 +38,36 @@ if (start < 0 || end < 0) {
   });
   if (!r || !r.feasible || Math.abs(r.result - 24) > 1e-9) problems.push('the bundled solver did not solve a test problem');
 }
+
+// The solver copy leaves out the two parts that could touch files or start another program.
+if (start >= 0 && end >= 0) {
+  const lib = html.slice(start, end);
+  const found = ['child_process', 'execFile', 'writeFile', 'readFile', 'binPath'].filter(w => lib.includes(w));
+  if (found.length) problems.push('the bundled solver still has code for files or other programs: ' + found.join(', '));
+}
+
+// Anthropic's plugin directory reads every file in a plugin as text. It refuses a very long line, and a
+// word that looks like a shell brace list with more alternatives than it will spell out ({a,b}{c,d}...).
+const longest = Math.max(...html.split('\n').map(l => l.length));
+if (longest > 2000) problems.push(`a line of ${longest} characters (the limit here is 2,000)`);
+const alternatives = word => {   // how many words a shell would make of this one
+  const parse = (i, depth) => {
+    let total = 0, cur = 1, comma = false;
+    while (i < word.length) {
+      const c = word[i];
+      if (c === '\\') { i += 2; continue; }
+      if (c === '{' && word[i - 1] !== '$') { const [n, j, ok] = parse(i + 1, depth + 1); if (ok) { cur *= n; i = j; continue; } i++; continue; }
+      if (c === ',' && depth > 0) { total += cur; cur = 1; comma = true; i++; continue; }
+      if (c === '}' && depth > 0) return [comma ? total + cur : cur, i + 1, true];
+      i++;
+    }
+    return [cur, i, depth === 0];
+  };
+  return parse(0, 0)[0];
+};
+if (alternatives('{0,1}x{0,1}{a,b,c}') !== 12 || alternatives('${a,b}{c}') !== 1) problems.push('the brace-list counter in this test is wrong');
+const wide = html.split(/[\s|&;()<>]+/).filter(w => w.includes('{') && w.includes(',') && alternatives(w) >= 64);
+if (wide.length) problems.push(`${wide.length} word(s) that read as a brace list of 64 or more alternatives, such as: ${wide[0].slice(0, 80)}`);
 
 if (problems.length) {
   console.error('FAIL:\n- ' + problems.join('\n- '));

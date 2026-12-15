@@ -5,7 +5,7 @@ description: Build, refresh, update or use the user's Portfolio Lab app, a perso
 
 # Portfolio Lab
 
-Portfolio Lab is a ready-made app in `assets/portfolio-lab.html`. Do not rewrite the app or change its math: it is tested to match CVXPY to about ten decimal places.
+Portfolio Lab is a ready-made app: the file assets/portfolio-lab.html in this skill's folder. Do not rewrite the app or change its math: it is tested to match CVXPY to about ten decimal places.
 
 **Pick the path first.** If you have an Artifact tool (the Claude app on the web or desktop), follow steps 1 to 4. If you have no Artifact tool but can run commands (Claude Code), follow **In Claude Code** below.
 
@@ -18,7 +18,7 @@ The app gets prices through the user's own Alpha Vantage connector. Look at your
 
 ## 2. Prepare the page
 
-Read `assets/portfolio-lab.html` in full. It contains exactly one line `const AV='Alpha Vantage MCP Server';`. If the user's connector has a different display name, change only the text inside those quotes to that name. Change nothing else. Save the result as `portfolio-lab.html` in your working folder.
+Read the app file, assets/portfolio-lab.html, in full. It contains exactly one line `const AV='Alpha Vantage MCP Server';`. If the user's connector has a different display name, change only the text inside those quotes to that name. Change nothing else. Save the result under the same file name in your working folder.
 
 ## 3. Publish it as an artifact
 
@@ -84,7 +84,7 @@ Each time the app finishes a run, it saves its results in its own storage so you
 2. If they don't have Portfolio Lab yet, offer to set it up (steps 1 to 4, or **In Claude Code** below).
 3. Describe what the numbers show and the trade-offs. Don't tell them to buy, sell or hold anything, and don't say a move is right for them. Say that past results don't predict future returns, that selling can mean taxes and fees, and that a licensed financial advisor can advise on their own situation.
 
-In Claude Code, the page with saved prices has Compare and Test a decision too, but no Ask Claude and no saved results for a chat. Answer questions there from what `build_page` reported, or have the user open the page.
+In Claude Code, the page with saved prices has Compare and Test a decision too, but no Ask Claude and no saved results for a chat. Answer questions there from the saved prices in `portfolio-lab-data.json`, or have the user open the page.
 
 ## Monthly check-in
 
@@ -105,28 +105,33 @@ When the user asks for a monthly check-in (or a monthly summary or reminder for 
 
 ## In Claude Code
 
-Here the app becomes a page file with real prices saved inside it: `portfolio-lab.html`, plus `portfolio-lab-data.json` with the saved prices, in the current project folder. Prices come from Alpha Vantage's own MCP server, the server behind the Alpha Vantage connector, with the user's own key.
+Here the app becomes a page file with real prices saved inside it, portfolio-lab.html, plus `portfolio-lab-data.json` with the saved prices, in the current project folder. Prices come from Alpha Vantage's own MCP server, the server behind the Alpha Vantage connector, with the user's own key.
 
-**Use the plugin's built-in tool first.** Look for the Portfolio Lab tools `build_page` and `status` (their full names contain `portfolio-lab` and end in `build_page` and `status`). The tool gets the key from the plugin's settings, where the user saved it in a masked box. You never see or pass the key.
+**The user runs the page builder themselves, in their own terminal.** The plugin starts nothing on its own. The page builder is `scripts/build_offline_page.py` in this skill's folder. It asks for the Alpha Vantage key with hidden typing, sends it only to Alpha Vantage and never saves it, so the key never passes through you.
 
-1. **Build:** call `build_page`. Pass the tickers the user asked for as `tickers` (replaces the list, such as `"VOO,QQQ,AAPL"`), `add` or `remove`; with none, it keeps the saved list, or the 10 starter tickers the first time. Up to 20 tickers. Pass `folder` only if the user wants the page somewhere other than the project folder.
-2. **No key:** the tool says so. Tell the user, in one short paragraph, to get a free key at https://www.alphavantage.co/support/#api-key, run `/plugin configure arkblue-portfolio-lab@arkblue` in Claude Code, paste the key into the masked box, save, and restart Claude Code. They must never paste the key into the chat. Offer the basic version meanwhile.
-3. **Report** in a few lines: where the page is, which tickers have prices and through which month, how many Alpha Vantage requests it used and how many of the free plan's 25 a day it has used in that folder today, and anything it could not load, with the tool's reason. Offer to open the page in their browser (`open` on Mac, `xdg-open` on Linux, `start` on Windows).
+1. **Give them one command to copy.** Write it out in full for their system:
+   - the Python command: `python3` on Mac and Linux; on Windows `py -3`, or `python` if `py` isn't recognized
+   - the full path to `scripts/build_offline_page.py` in this skill's folder, in quotes
+   - `--out` and the full path of their project folder, in quotes (or another folder they ask for)
+   - only if they asked for tickers: `--tickers VOO,QQQ,AAPL` (replaces the list), `--add TSLA` or `--remove XOM`. With none of these it keeps the saved list, or uses the 10 starter tickers the first time. Up to 20 tickers.
+2. **Tell them how to run it,** in two or three short lines: paste the command into a terminal window of their own, not into the chat. When it asks for the key, paste it and press Enter; nothing shows while they type. A free key comes from https://www.alphavantage.co/support/#api-key. They must never paste the key into the chat.
+3. **Don't run that command yourself.** It can't ask for the key that way, and the key must not pass through you. The only time you may run the page builder is with `--check` alone, which checks Python and the app file and downloads nothing.
+4. **When they say it finished,** read `portfolio-lab-data.json` in that folder and report in a few lines: where the page is, which tickers have prices and through which month, and how many Alpha Vantage requests the page builder has used there today (the file's `usage` entry) of the free plan's 25 a day. If they paste a message from the page builder, explain it in plain words. Offer to open the page in their browser (`open` on Mac, `xdg-open` on Linux, `start` on Windows).
 
-**Refresh and changes later:** when the user asks to refresh Portfolio Lab, add or remove tickers, or update it to a new month, call `build_page` again with the matching options. It downloads only new months and new tickers; set `refresh` only if they ask to download everything again. Use `status` to see what is saved and whether a key is available.
+**Refresh and changes later:** when the user asks to refresh Portfolio Lab, add or remove tickers, or update it to a new month, give them the command again with the matching options. It downloads only new months and new tickers; add `--refresh` only if they ask to download everything again. To see what is saved, read `portfolio-lab-data.json`.
 
-**Python missing on Windows:** if the tool is not available on Windows, `python3` is usually missing, since Windows doesn't come with Python. Tell the user to type `python3` in PowerShell, install Python from the Microsoft Store page that opens, open a new terminal, and restart Claude Code.
+**After a plugin update:** the page in their folder is a copy, so it keeps the older app until they run the page builder again. If nothing needs downloading, it rebuilds the page from the saved prices without asking for the key.
 
-**Certificate error:** if `build_page` says Python couldn't check the security certificate of Alpha Vantage's server, pass on the fix the tool gives instead of investigating. On Windows it is `python3 -m pip install --user certifi`, then a restart of Claude Code; Portfolio Lab then uses certifi's certificate list too. You may run that one command if the user asks you to. Don't edit settings files, environment variables or certificate stores yourself; if the user would rather not install certifi, point them to the README's "On Windows" section, which describes the `SSL_CERT_FILE` setting.
+**Python missing on Windows:** if Windows says Python was not found, tell the user to type `python3` in PowerShell, install Python from the Microsoft Store page that opens, open a new terminal and run the command again.
 
-**If the built-in tool is not available** (it needs `python3`), the user can run the page builder themselves in their own terminal; it asks for the key with hidden typing, so you never handle it. Give them the command with the full path to `scripts/build_offline_page.py` in this skill's folder, run with `python` or `py -3` on Windows, plus `--out` for the page in their project folder and any `--tickers`, `--add` or `--remove` they asked for. Do not run it yourself for them: it can't receive the key that way.
+**Certificate error:** if the page builder says Python couldn't check the security certificate of Alpha Vantage's server, pass on the fix it prints instead of investigating. On Windows it is `python3 -m pip install --user certifi`, then running the page builder again; it then uses certifi's certificate list too. You may run that one install command if the user asks you to. Don't edit settings files, environment variables or certificate stores yourself.
 
-**Basic version, with no key or no Python:** copy `assets/portfolio-lab.html` to `portfolio-lab.html` in the project folder. It opens in a browser and works with monthly prices pasted from a spreadsheet, but it can't load prices, look up tickers or keep anything between visits.
+**Basic version, with no key or no Python:** copy the app file, assets/portfolio-lab.html in this skill's folder, into the project folder under the same name. It opens in a browser and works with monthly prices pasted from a spreadsheet, but it can't load prices, look up tickers or keep anything between visits.
 
-What the page with saved prices does on its own: everything in the app's math (the mix, risk-versus-return chart, walk-forward test and outcome range, all settings) using the saved prices, plus the comparison with what the user holds now and Test a decision (neither saved there) and the spreadsheet export. Ask Claude needs the Claude app. It can't load new prices or look up tickers by name; for those it tells the user to ask Claude Code. Settings reset when the page is reopened.
+What the page with saved prices does on its own: everything in the app's math (the mix, risk-versus-return chart, walk-forward test and outcome range, all settings) using the saved prices, plus the comparison with what the user holds now and Test a decision (neither saved there) and the spreadsheet export. Ask Claude needs the Claude app. It can't load new prices or look up tickers by name; for those it tells the user to run the page builder again. Settings reset when the page is reopened.
 
 ## Ground rules
 
 - Portfolio Lab is an educational tool. Its numbers come from past prices and are not predictions. Do not tell the user what to buy, sell or hold, and do not turn its results into personal investment advice; say they can check decisions with a licensed financial advisor.
-- Never ask for, type, print or store the user's Alpha Vantage key. In the Claude app the connector holds it. In Claude Code it lives in the plugin's masked setting, and only the built-in tool reads it; when the user runs the page builder themselves, they type it at a hidden prompt. Do not read environment variables, settings or credential files to find a key.
+- Never ask for, type, print or store the user's Alpha Vantage key. In the Claude app the connector holds it. In Claude Code the user types it at the page builder's hidden prompt, in their own terminal, and it is never saved. Do not read environment variables, settings or credential files to find a key.
 - If the user wants a different look, more tickers or a new feature, edit the page carefully and keep the optimizer functions (`cvarHist`, `riskScale`, `solve`, `genScen`, `backtest`) unchanged unless they ask for a change to the method.
