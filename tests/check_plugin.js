@@ -63,8 +63,18 @@ const big = files.filter(f => !image.test(f) && fs.statSync(path.join(root, f)).
 check('every file that is not an image is under 256 KiB', big.length === 0, big);
 const huge = files.filter(f => fs.statSync(path.join(root, f)).size >= 5 * 1024 * 1024);
 check('no file reaches 5 MiB, and there are no more than 512 files', huge.length === 0 && files.length <= 512, [huge, files.length]);
-const odd = files.filter(f => /\.(ico|pdf|zip|gz|tar|7z|exe|dll|so|dylib|bin|mcpb|dxt|class|jar|pyc|wasm)$/i.test(f));
-check('only text files and images', odd.length === 0, odd);
+// From a publisher that isn't Verified, the directory takes Markdown, text, JSON, YAML and images. It also let
+// through this plugin's own code files: the app page, the page builder and these tests. Anything else, such as
+// a .csv, blocks a submission.
+const kinds = /\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico|html|py|js)$/i;
+const odd = files.filter(f => !kinds.test(f) && !['LICENSE', '.gitignore'].includes(f));
+check('every file is a kind the directory accepts', odd.length === 0, odd);
+const textBytes = files.filter(f => !image.test(f)).reduce((a, f) => a + fs.statSync(path.join(root, f)).size, 0);
+check(`files other than images stay under 500 KiB together (now ${Math.round(textBytes / 1024)} KiB)`, textBytes < 500 * 1024, textBytes);
+const sample = (read('docs', 'sample-prices.md').match(/```csv\n([\s\S]*?)```/g) || []);
+const rows = sample.length === 1 ? sample[0].split('\n').slice(1, -1) : [];
+check('the sample prices page holds one table of made-up monthly prices the app can read', rows.length >= 61 && rows[0] === 'date,DEMOA,DEMOB,DEMOC,DEMOD'
+  && rows.slice(1).every(r => /^\d{4}-\d{2}-\d{2}(,\d+\.\d{2}){4}$/.test(r)), [sample.length, rows.length, rows[0]]);
 
 // The directory's validator treats a bundled file that a doc names in backticks or a code block as code the
 // plugin runs, and then reads the app page as if it were a shell script. The page is a web page, so the

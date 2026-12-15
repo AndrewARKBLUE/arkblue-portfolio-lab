@@ -286,7 +286,7 @@ It works out what each holding would be at your new total in the optimized mix, 
 Yes. In the Claude app, the holdings you enter are saved in a private part of the app's storage that only you can read, even if you share the app with others, and even Claude can't read them from a chat. They go to Claude only with a question you ask in the app, on your own account, so it can answer about them. In Claude Code's page they aren't saved at all.
 
 **Does it work without an Alpha Vantage key?**
-Only as the [basic version](#basic-version): it works with monthly prices you paste from a spreadsheet, without live prices, search by company name, Treasury rates for cash or monthly updates. Setup explains how to get a free key. To try every chart right away, open **Prices and method** in the app and paste the made-up prices in [sample-prices.csv](docs/sample-prices.csv).
+Only as the [basic version](#basic-version): it works with monthly prices you paste from a spreadsheet, without live prices, search by company name, Treasury rates for cash or monthly updates. Setup explains how to get a free key. To try every chart right away, open **Prices and method** in the app and paste the made-up prices from [the sample prices page](docs/sample-prices.md).
 
 **Can the plugin see my API key?**
 In the Claude app, no: you enter the key when you connect Alpha Vantage, and the connector keeps it. In Claude Code, only the page builder that you run does: you type the key at its hidden prompt in your own terminal, and it sends it to Alpha Vantage and nowhere else, without saving it. Claude never sees your key, and it never appears in the chat.
@@ -321,7 +321,7 @@ Portfolio Lab is an educational tool, not investment advice. Its results come fr
 
 ## Credits and license
 
-Modeled after NVIDIA's [Quantitative Portfolio Optimization developer example](https://build.nvidia.com/nvidia/quantitative-portfolio-optimization). This plugin reimplements the published method, contains no NVIDIA code, and is not affiliated with or endorsed by NVIDIA or Alpha Vantage. Linear programs are solved with [javascript-lp-solver](https://github.com/JWally/jsLPSolver) 0.4.24 (Unlicense, public domain), stored unchanged inside the page. Market data from [Alpha Vantage](https://www.alphavantage.co) under each user's own account.
+Modeled after NVIDIA's [Quantitative Portfolio Optimization developer example](https://build.nvidia.com/nvidia/quantitative-portfolio-optimization). This plugin reimplements the published method, contains no NVIDIA code, and is not affiliated with or endorsed by NVIDIA or Alpha Vantage. Linear programs are solved with [javascript-lp-solver](https://github.com/JWally/jsLPSolver) 0.4.24 (Unlicense, public domain), stored inside the page with its solving code unchanged; two parts the app never calls are left out. Market data from [Alpha Vantage](https://www.alphavantage.co) under each user's own account.
 
 MIT License. See [LICENSE](LICENSE).
 

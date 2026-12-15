@@ -1,3 +1,10 @@
+# Sample prices
+
+Made-up monthly prices for four pretend tickers, for trying Portfolio Lab without an Alpha Vantage key. They are not real market data.
+
+Copy everything in the box below. In the app, open **Prices and method**, then **Paste your own monthly prices instead**, paste it there and press **Use these prices**.
+
+```csv
 date,DEMOA,DEMOB,DEMOC,DEMOD
 2016-12-31,49.52,77.44,100.68,29.72
 2017-01-31,51.50,75.73,104.07,32.08
@@ -119,3 +126,4 @@ date,DEMOA,DEMOB,DEMOC,DEMOD
 2026-09-30,243.13,243.46,119.25,209.26
 2026-10-31,240.20,239.66,117.27,200.01
 2026-11-30,250.22,234.92,119.96,203.36
+```

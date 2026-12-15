@@ -2,6 +2,14 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.7.1] - 2026-12-15
+
+Two more changes for Anthropic's plugin directory. Nothing in the app changes.
+
+- The made-up sample prices are now a page, [docs/sample-prices.md](docs/sample-prices.md), with the same numbers in a box you can copy. The directory doesn't accept `.csv` files
+- The app page no longer spells out any web address: the link crediting the bundled solver is in the README only, where the credit now says which two unused parts are left out
+- New checks: every file is a kind the directory accepts, files other than images stay under its 500 KiB total, the sample prices page holds a table the app can read, and the app page spells no web address
+
 ## [1.7.0] - 2026-12-15
 
 Changes that Anthropic's plugin directory asks for before it will list a plugin. The app in the Claude app works as before.

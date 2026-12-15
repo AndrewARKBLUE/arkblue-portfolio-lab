@@ -15,7 +15,7 @@ Open an [issue](../../issues/new/choose) and pick the bug report or feature requ
 | skills/portfolio-lab/assets/portfolio-lab.html | The whole app in one self-contained page |
 | `skills/portfolio-lab/scripts/build_offline_page.py` | The page builder, which people run themselves: it gets prices from Alpha Vantage's MCP server and saves them inside a copy of the page |
 | `tests/` | Optimizer check against CVXPY, checks that the page loads nothing from other websites, of its helpers and of Ask Claude's rules and tools, and checks of the page builder, its connection to Alpha Vantage's MCP server and the plugin's manifest |
-| docs | README screenshots and made-up sample prices for trying the app without a key |
+| docs | README screenshots, and a page of made-up sample prices for trying the app without a key |
 | `PRIVACY.md` | The privacy policy |
 
 ## Run the tests

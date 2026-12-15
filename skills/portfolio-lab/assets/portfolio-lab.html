@@ -254,7 +254,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--or);margin:0}
 </div></section>
 
 <script>
-/* javascript-lp-solver 0.4.24, https://github.com/JWally/jsLPSolver (Unlicense, public domain).
+/* javascript-lp-solver 0.4.24 by JWally (Unlicense, public domain); the README links to its source.
    Stored inside the page so the app loads nothing from other websites. The solving code is unchanged. Two parts the
    app never calls are left out: the converter for the LP text format, and the bridge to the separate lp_solve
    program, which was the only code that touched files or other programs. Long lines are wrapped. */
@@ -799,7 +799,7 @@ const priv=k=>'data/users/'+uid+'/'+k;
 const usage={day:'',n:0};let usageW=Promise.resolve();
 let holdAt=0,driftPts=5,impRes=null;   /* when the holdings were last changed; the drift alert's threshold in points (0 = off); a file read but not applied yet */
 let dec=null,decSync=false;   /* the decision being tested: {kind,amount,from,to}; decSync puts a saved one back once the lists are filled */
-const APPV='1.7.0';
+const APPV='1.7.1';
 let smp=null,smpState='pending',smpTools=false,smpOff='',askMsgs=[],askCtl=null,askStopped=false,resT=0,resW=Promise.resolve(),resLast='';
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const curMon=()=>ym(new Date()),prevMon=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ym(d)};

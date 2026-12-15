@@ -18,6 +18,7 @@ const patterns = [
   [/sourceMappingURL/gi, 'a source map reference'],
   [/\bfetch\s*\(/g, 'a fetch() call'],
   [/XMLHttpRequest|WebSocket|EventSource|sendBeacon/g, 'another network API'],
+  [/https?:\/\//gi, 'a web address spelled out'],
 ];
 for (const [re, what] of patterns) {
   const hits = html.match(re);
