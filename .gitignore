@@ -4,6 +4,7 @@ desktop.ini
 __MACOSX/
 node_modules/
 tests/cases.json
+tests/math_cases.json
 __pycache__/
 # pages and saved prices made by the Claude Code loader
 /portfolio-lab.html

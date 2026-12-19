@@ -1,5 +1,5 @@
 // Checks the app's helper functions for the request counter, the comparison with what you hold now,
-// testing a decision, doubting past winners, and the spreadsheet export. They live in their own block
+// testing a decision, expected returns, and the spreadsheet export. They live in their own block
 // of portfolio-lab.html, so they run here without a browser.
 // Usage: node check_helpers.js
 const fs = require('fs');
@@ -113,6 +113,10 @@ check('the biggest weight changes come first, unchanged ones are left out', md.r
 check('figures then and now', md.figures.length === 3 && md.figures[0].then === 0.281 && md.figures[0].now === 0.295);
 check('changed settings are named, and settings older snapshots lack count as off', md.settings.map(x => x.name).join() === 'Tickers,Risk dial' && md.settings[0].now === 'JPM' && md.settings[0].then === 'XOM' && md.settings[1].then === 45, md.settings);
 check('no snapshot, no comparison', H.monthDiff(null, curS) === null);
+const mdNew = H.monthDiff({ ...prevS, settings: { ...prevS.settings, doubt_past_winners_percent: 30 } }, { ...curS, settings: { ...curS.settings, doubt_past_winners: 'auto' } });
+check('a doubt level saved by an older version is compared with the new setting', mdNew.settings.some(x => x.name === 'Doubt past winners' && x.then === '30%' && x.now === 'auto'), mdNew.settings);
+check('and an older snapshot with doubt off matches 0% now', !H.monthDiff(prevS, { ...curS, settings: { ...curS.settings, doubt_past_winners: '0%' } }).settings.some(x => x.name === 'Doubt past winners'));
+check('a figure missing on one side is left out of the comparison', H.monthDiff({ ...prevS, figures: { ...prevS.figures, expected_yearly_return: null } }, curS).figures.map(f => f.name).join() === 'Avg loss, worst 5% of months,Yearly swings');
 
 // import holdings from a brokerage file. The samples follow each brokerage's column layout, with made-up numbers.
 const fidelity = [
@@ -238,19 +242,35 @@ check('it stops at the requests left today, keeping one back when Treasury rates
 check('with no requests left nothing is fetched', H.refreshPlan([T('A', 0)], now, 0, 0).fetch.length === 0 && H.refreshPlan([T('A', 0)], now, 0, 0).skipped.join() === 'A' && H.refreshPlan([T('A', 0)], now, -3, 0).fetch.length === 0);
 check('pressing Refresh twice in a row fetches nothing the second time', H.refreshPlan([T('A', now - 60000), T('B', now - 30000)], now, 25, 0).fetch.length === 0);
 
-// doubt past winners: pull each ticker's average toward the average of all tickers
-const R0 = [[0.10, 0.02, -0.01], [0.04, 0.00, 0.03], [-0.02, 0.04, 0.01], [0.08, -0.02, 0.05]];
-const copy = JSON.stringify(R0);
-const means = R => R[0].map((_, j) => R.reduce((a, r) => a + r[j], 0) / R.length);
-const m0 = means(R0), avg = m0.reduce((a, b) => a + b, 0) / m0.length;
-check('off (0) gives back the same months, untouched', H.pullToAverage(R0, 0) === R0 && H.pullToAverage(R0, NaN) === R0 && H.pullToAverage(R0, -0.5) === R0);
-const half = H.pullToAverage(R0, 0.5), m5 = means(half);
-check('50% moves each average halfway to the average of all tickers', m5.every((m, j) => Math.abs(m - (m0[j] - 0.5 * (m0[j] - avg))) < 1e-15), m5);
-check('the average across tickers stays the same', Math.abs(m5.reduce((a, b) => a + b, 0) / 3 - avg) < 1e-15);
-check("each ticker's months keep their shape: every month moves by the same amount", R0[0].every((_, j) => R0.every((r, s) => Math.abs((half[s][j] - r[j]) - (half[0][j] - R0[0][j])) < 1e-15)));
-check('the input months are never changed', JSON.stringify(R0) === copy && half !== R0 && half[0] !== R0[0]);
-const all1 = means(H.pullToAverage(R0, 1)), big = means(H.pullToAverage(R0, 7));
-check('100% gives every ticker the same average, and more than 100% counts as 100%', all1.every(m => Math.abs(m - avg) < 1e-15) && big.every((m, j) => Math.abs(m - all1[j]) < 1e-15), all1);
+// expected returns: each ticker's past average blended with a long-run estimate that uses no past average
+{
+  const R0 = [[0.10, 0.02, -0.01, 0.001], [0.04, 0.00, 0.03, 0.002], [-0.02, 0.04, 0.01, 0.001], [0.08, -0.02, 0.05, 0.002], [-0.06, 0.01, -0.09, 0.001], [0.05, 0.03, 0.12, 0.002]];
+  const rc0 = [0.001, 0.001, 0.002, 0.002, 0.003, 0.003];
+  const copy = JSON.stringify(R0);
+  const means = R => R[0].map((_, j) => R.reduce((a, r) => a + r[j], 0) / R.length);
+  const m0 = means(R0), near = (a, b, tol = 1e-15) => a.every((x, j) => Math.abs(x - b[j]) < tol);
+  const e0 = H.expected(R0, rc0, 0), e1 = H.expected(R0, rc0, 1), eh = H.expected(R0, rc0, 0.5), ea = H.expected(R0, rc0, 'auto');
+  check('doubt at 0 expects every ticker to keep earning its past average, and cash its past rate', near(e0.mu, m0) && Math.abs(e0.muC - 0.002) < 1e-15 && e0.keep.every(k => k === 1), e0.mu);
+  check('doubt at 100% uses the long-run estimate alone, and cash earns what it earns now', near(e1.mu, e1.prior) && e1.muC === e1.rf && Math.abs(e1.rf - 0.002) < 1e-15 && e1.keep.every(k => k === 0), e1.mu);
+  check('50% lands halfway between the two, for tickers and for cash', near(eh.mu, m0.map((m, j) => (m + e1.prior[j]) / 2)) && Math.abs(eh.muC - (e0.muC + e1.muC) / 2) < 1e-15, eh.mu);
+  check('the long-run estimate uses no past average: adding 5 points a month to one ticker leaves every estimate where it was',
+    near(H.expected(R0.map(r => [r[0] + 0.05, r[1], r[2], r[3]]), rc0, 1).prior, e1.prior, 1e-12));
+  check('no long-run estimate is below cash, and a ticker that moves with the others earns more than one that does not', e1.prior.every(p => p >= e1.rf) && e1.prior[2] > e1.prior[0] && e1.prior[0] > e1.prior[3], e1.prior);
+  check('set automatically, every share kept on the past is between 0 and 1, and smaller for a jumpier ticker', ea.keep.every(k => k > 0 && k < 1) && ea.keep[2] < ea.keep[0] && ea.keep[0] < ea.keep[3], ea.keep);
+  check('set automatically, each expected return sits between its long-run estimate and its past average', ea.mu.every((m, j) => (m - ea.prior[j]) * (m - m0[j]) <= 1e-18) && ea.muC === ea.rf);
+  const twice = H.expected([...R0, ...R0], [...rc0, ...rc0], 'auto');
+  check('a longer history keeps more of the past', twice.keep.every((k, j) => k > ea.keep[j]), twice.keep);
+  check('more than 100% counts as 100%, and less than 0 as 0', near(H.expected(R0, rc0, 7).mu, e1.mu) && near(H.expected(R0, rc0, -2).mu, e0.mu) && near(H.expected(R0, rc0, NaN).mu, e0.mu));
+  check('the input months are never changed', JSON.stringify(R0) === copy);
+  const moved = H.shiftCols(R0, ea.mu);
+  check("moving the months to the expected returns sets each average exactly and keeps each month's shape", near(means(moved), ea.mu) && R0[0].every((_, j) => R0.every((r, s) => Math.abs((moved[s][j] - r[j]) - (moved[0][j] - R0[0][j])) < 1e-15)) && moved !== R0 && JSON.stringify(R0) === copy);
+  const ser = R0.map(r => r[0]), sh = H.shiftTo(ser, 0.01);
+  check('one series moves the same way', Math.abs(sh.reduce((a, b) => a + b, 0) / sh.length - 0.01) < 1e-15 && sh.every((x, i) => Math.abs((x - ser[i]) - (sh[0] - ser[0])) < 1e-15));
+  const sv = ser.reduce((a, x) => a + (x - m0[0]) ** 2, 0) / (ser.length - 1), se = Math.sqrt(sv / ser.length);
+  check("how unsure a series' average is: the full standard error when past averages are trusted, none when they count for nothing, in between when set automatically",
+    Math.abs(H.meanDoubt(ser, 0) - se) < 1e-15 && H.meanDoubt(ser, 1) === 0 && H.meanDoubt(ser, 'auto') > 0 && H.meanDoubt(ser, 'auto') < se && Math.abs(H.meanDoubt(ser, 0.75) - se / 2) < 1e-15);
+  check('the two assumptions are the ones the docs state', H.SHARPE === 0.35 && H.TAU === 0.04);
+}
 
 // spreadsheet text
 check('CSV quotes commas, quotes and line breaks', H.toCSV([['a,b', 'say "hi"', 'x\ny', 'plain']]) === '"a,b","say ""hi""","x\ny",plain\r\n');
@@ -266,7 +286,7 @@ const model = {
 };
 const rows = H.exportRows(model);
 const first = rows.map(r => r[0]);
-check('export has the title, settings, mix, figures, test and projection', ['Portfolio Lab results', 'Settings', 'Mix', 'Figures (measured on the real months)', 'Walk-forward test: $10,000 from Nov 2011', 'What $10,000 could become in 10 years'].every(x => first.includes(x)), first);
+check('export has the title, settings, mix, figures, test and projection', ['Portfolio Lab results', 'Settings', 'Mix', 'Figures (expected return is an estimate; the rest are measured on the real months)', 'Walk-forward test: $10,000 from Nov 2011', 'What $10,000 could become in 10 years'].every(x => first.includes(x)), first);
 const head = rows[first.indexOf('Mix') + 1];
 check('mix columns include what you hold and dollar amounts', head.join('|') === 'Holding|Optimized weight|Optimized dollars|What you hold|Difference (optimized minus held)|What you hold (dollars)|Optimized at the same total (dollars)', head);
 const aapl = rows.find(r => r[0] === 'AAPL');
@@ -288,7 +308,7 @@ const withMove = H.exportRows({ ...model, after: { total: 10000 },
 const mhead = withMove[withMove.findIndex(r => r[0] === 'Mix') + 1];
 check('with a decision, the mix adds After the move columns', mhead.join('|') === 'Holding|Optimized weight|Optimized dollars|What you hold|Difference (optimized minus held)|After the move|What you hold (dollars)|Optimized at the same total (dollars)|After the move (dollars)', mhead);
 check('after-the-move weights and dollars', withMove.find(r => r[0] === 'QQQ').join('|') === 'QQQ|0.00%|0|0.00%|0.00%|10.00%|0|0|1000', withMove.find(r => r[0] === 'QQQ'));
-const fhead = withMove[withMove.findIndex(r => r[0] === 'Figures (measured on the real months)') + 1];
+const fhead = withMove[withMove.findIndex(r => r[0] === 'Figures (expected return is an estimate; the rest are measured on the real months)') + 1];
 check('figures add an After the move column', fhead.join('|') === 'Measure|Optimized mix|What you hold|After the move|Equal weight|SPY' && withMove.find(r => r[0] === 'Expected yearly return').join('|') === 'Expected yearly return|29.50%|16.60%|17.00%|21.50%|15.90%', fhead);
 const noHold = H.exportRows({ ...model, hold: null, amount: 0, spy: false, bt: null, proj: null });
 check('without holdings, an amount, SPY, a test or a projection, those columns and sections are left out',

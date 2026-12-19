@@ -21,13 +21,14 @@
 
 ## What it does
 
-Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick any stocks or ETFs, turn one risk dial, and it finds the mix with the best expected return for the amount of downside you can accept. It uses the Mean-CVaR method from NVIDIA's Quantitative Portfolio Optimization developer example, solved exactly in your browser on monthly prices from your own Alpha Vantage account.
+Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick any stocks or ETFs, turn one risk dial, and it finds the mix with the best expected return for the amount of downside you can accept. It uses the Mean-CVaR method from NVIDIA's Quantitative Portfolio Optimization developer example, solved exactly in your browser on monthly prices from your own Alpha Vantage account. It doesn't assume past winners keep winning: its expected returns and outcome range were [tested on 92 years of US returns](docs/research.md).
 
 - **Your own tickers.** Up to 20 stocks or ETFs. Add them by symbol, or search by company name.
 - **One risk dial.** Slide from "chase return" to "protect the downside", cap how much goes into any one holding, and optionally allow cash that earns the 3-month Treasury bill rate.
-- **Doubt past winners, if you want to.** An optional setting, off by default, that pulls each ticker's expected return part of the way toward the average of your tickers before the mix is picked, so last decade's winners count for less. The walk-forward test shows what that would have cost or saved.
+- **Doubt past winners, automatically.** A ticker's past average return is a weak guide to its future one. Each ticker's expected return blends its own past average with a long-run estimate: cash, plus a reward for the risk it shares with your other tickers. Jumpy tickers and short histories lean more on the estimate. You can also set the blend by hand, from past averages alone to the estimate alone.
+- **The same answer every time.** The optimizer uses your real months as they are, with no random draw, so the same prices and settings always give the same mix.
 - **Tested on data it never saw.** A walk-forward test re-picks the mix every 12 months using only earlier prices, then compares it with an equal split and the S&P 500 (SPY).
-- **A range, not a promise.** Enter an amount and a monthly addition to see a middle, rough and strong outcome from 2,000 replays of past months, over 1 to 20 years.
+- **A range, not a promise.** Enter an amount and a monthly addition to see a middle, rough and strong outcome over 1 to 20 years, from 2,000 replays of your mix's past swings around its expected return, not around what it happened to earn.
 - **Ask Claude about your mix.** Ask why your mix looks the way it does, or try a what-if: "What if I raise the risk dial to 70?" or "What if I move $5,000 from SPY to TLT?" Claude answers with numbers the app works out with its own tested math, explains the trade-offs, and never tells you what to buy or sell.
 - **Compare with what you hold now.** Type in your current holdings in dollars or percent, and see them beside the optimized mix: return, bad-month losses, swings, the walk-forward test and the outcome range, holding by holding. What you type is saved privately, even if you share the app.
 - **Test a decision before you make it.** Move money from one holding to another, add new money or sell to cash, and see your figures, the walk-forward test and the outcome range before and after the move, beside the optimized mix.
@@ -57,9 +58,9 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 
 ![Chart of return against average loss in the worst 5% of months for each ticker and the optimized mix, above a walk-forward test chart and table](docs/images/frontier-backtest.png)
 
-**See a range of outcomes for your own amount, and set a goal.** Middle, rough and strong cases from 2,000 replays of past months, how many of them reach your goal, and a plain note on why the ranges lean optimistic.
+**See a range of outcomes for your own amount, and set a goal.** Middle, rough and strong cases from 2,000 replays, how many of them reach your goal, and a plain note on the expected return the range is centered on.
 
-![Middle, rough and strong outcomes for 10,000 dollars plus 200 dollars a month over 10 years, a goal of 250,000 dollars with the share of replays that reach it and the monthly amounts that would, and a fan chart](docs/images/projection.png)
+![Middle, rough and strong outcomes for 10,000 dollars plus 200 dollars a month over 10 years, a goal of 75,000 dollars with the share of replays that reach it and the monthly amounts that would, and a fan chart](docs/images/projection.png)
 
 **Stress-test it.** Today's weights carried through three hard stretches, beside what you hold and SPY.
 
@@ -71,7 +72,7 @@ Portfolio Lab is a Claude plugin that builds you a personal portfolio app. Pick 
 
 **Compare with what you hold now, and test a decision.** Your current holdings measured on the same months as the optimized mix, side by side and holding by holding, with a decision you're considering shown before and after. Here, $5,000 of new money is split without selling anything.
 
-![Example holdings of SPY, AAPL, TLT and cash with 5,000 dollars of new money split without selling into MSFT, GLD and AAPL: expected return, average loss in the worst 5% of months, volatility, worst month, the walk-forward test and the share placed differently from the optimized mix, before and after, then each holding's weight and the dollars added](docs/images/compare.png)
+![Example holdings of SPY, AAPL, TLT and cash with 5,000 dollars of new money split without selling: expected return, return in these months, average loss in the worst 5% of months, volatility, worst month, the walk-forward test and the share placed differently from the optimized mix, before and after, then each holding's weight and the dollars added](docs/images/compare.png)
 
 <details>
 <summary><strong>On a phone</strong></summary>
@@ -214,15 +215,21 @@ The prices are also saved in `portfolio-lab-data.json` next to the page. Run the
 ## How it works
 
 1. **Prices.** Monthly adjusted closes for your tickers, and the 3-month Treasury bill rate for cash, come from Alpha Vantage through your connector. Only the months all your tickers share are used.
-2. **Scenarios.** By default the app follows NVIDIA's scenario step: a Gaussian kernel density model (bandwidth 0.01 on log returns) draws 1,000 scenario months from your real history. Choose **Real past months only** to use history alone.
-3. **Optimization.** It picks the weights that maximize expected return minus your risk aversion times CVaR, the average loss in the worst 5% of months, with NVIDIA's scaling of the risk dial. If you turn on **Doubt past winners**, each ticker's scenario months are first shifted by the same amount so its average moves that far toward the average of your tickers; its swings and bad months keep their shape. Off, the method is exactly NVIDIA's. This is a linear program, solved exactly in the browser.
-4. **Measurement.** Every number on screen is measured on the real months, not the generated ones.
+2. **Expected returns.** Each ticker's past average is blended with a long-run estimate that uses no past average: what cash earns now, plus 0.35 a year for each unit of the ticker's swings that it shares with the equal-weight basket of your tickers. Set automatically, the share kept on a ticker's own past is 0.04² / (0.04² + its yearly variance / years of history): about 40% for a broad index fund with 10 years of prices, under 10% for a very jumpy stock. Set by hand, **Doubt past winners** runs from 0% (past averages alone) to 100% (the estimate alone).
+3. **Scenarios.** The optimizer sees your real months, each ticker shifted by one amount so its average is its expected return; its swings and bad months keep their shape. **Generated from them (NVIDIA-style)** uses NVIDIA's scenario step instead, a Gaussian kernel density model with bandwidth 0.01 on log returns, drawn evenly: every month is used the same number of times, in mirrored pairs, about 2,400 scenarios in all.
+4. **Optimization.** It picks the weights that maximize expected return minus your risk aversion times CVaR, the average loss in the worst 5% of months, with NVIDIA's scaling of the risk dial. This is a linear program, solved exactly in the browser.
+5. **Measurement.** Losses and swings on screen are measured on the real months. Expected return is the blended estimate, and the return over the months used is shown beside it.
+6. **Looking ahead.** The outcome range replays your mix's months in 12-month chunks around its expected return. Each replay also moves that return by its own draw, because nobody knows the true average.
 
-NVIDIA's example solves the same model with cuOpt on a GPU for thousands of assets. At personal scale, [javascript-lp-solver](https://github.com/JWally/jsLPSolver) in the browser gives the exact answer.
+NVIDIA's example solves the same optimization with cuOpt on a GPU for thousands of assets, expecting each asset to keep earning its past average. At personal scale, [javascript-lp-solver](https://github.com/JWally/jsLPSolver) in the browser gives the exact answer, and with a few hundred months to learn from, past averages are the weakest input. With Doubt past winners at 0% and generated scenarios, the inputs are NVIDIA's.
+
+### Why expected returns are blended
+
+A [replay of history](docs/research.md) picked a mix every 12 months from the 10 years before, then looked at what followed. On 30 US industry portfolios from 1926 to 2018, outcome ranges built the old way, from the mix's own past returns, were far too rosy: 10 years on, the real result fell below the "1 in 10" rough case 38% of the time, and the middle outcome was too high by 3.9 points a year. Ranges built the new way held the real result about as often as they should (below the rough case 4% of the time, below the middle 40%), leaning cautious. On 20 large US stocks from 1990 to 2022 the old ranges missed by 14 points a year and the new ones by less than 1. Mixes picked from blended returns also did a little better over the next 12 months in both sets. On the 10 starter tickers over 2016 to 2026 the old way did better, because the same few stocks kept winning. The research note has the tables, the script and the limits.
 
 ### Accuracy
 
-The [tests](tests/) compare the in-browser optimizer with [CVXPY](https://www.cvxpy.org) and the HiGHS solver on 18 reference cases: 10 to 20 assets, 120 to 240 months, risk settings from 0.1 to 10, holding limits from 20% to 100%, and cash from 0% to 100%. The objective values agree to within about 1e-10. Other tests run the page builder against a stand-in for Alpha Vantage's MCP server, covering the rate limit, a rejected key, a missing key and unknown tickers, and check that the key never appears in any output and is never read from environment variables. All checks run on every change to this repository.
+The [tests](tests/) compare the in-browser optimizer with [CVXPY](https://www.cvxpy.org) and the HiGHS solver on 18 reference cases: 10 to 20 assets, 120 to 240 months, risk settings from 0.1 to 10, holding limits from 20% to 100%, and cash from 0% to 100%. The objective values agree to within about 1e-10. A second set compares the app's expected returns, the scenarios the optimizer sees, the mixes it picks from them and the outcome range with a separate calculation in Python. Other tests run the page builder against a stand-in for Alpha Vantage's MCP server, covering the rate limit, a rejected key, a missing key and unknown tickers, and check that the key never appears in any output and is never read from environment variables. All checks run on every change to this repository.
 
 ## Data and privacy
 
@@ -242,7 +249,9 @@ The full [privacy policy](PRIVACY.md) explains what is collected, how it's used 
 - Prices outside the US stay in their own currency.
 - Results are before taxes and inflation, and before account fees unless you enter one. Fund expense ratios are already in the prices.
 - Stress tests use month-end prices and today's weights; the worst day inside a month was lower, and the next crash won't look like the last ones. A ticker needs prices for the whole period to be included.
-- A goal's share of replays is not a probability: the replays reuse the same past months your mix was picked from, so they lean optimistic.
+- Expected returns are estimates. They rest on two assumptions you can't set in the app: a reward of 0.35 a year per unit of shared risk, and 4% a year of doubt about how far a ticker's true return sits from that estimate. In the tests they leaned cautious on US history, and no test covers the years ahead.
+- The long-run estimate treats your list of tickers as a diversified basket. A list from one corner of the market, such as ten technology stocks, gets a higher estimate than it has earned the right to.
+- A goal's share of replays is not a probability: the replays reuse the swings of the months your mix was picked from, and the next years can fall outside them.
 - Today's dollars uses one inflation rate you choose for every year. Real inflation varies.
 - The import reads the positions layouts Fidelity, Schwab and Vanguard use, and any sheet with a symbol and a value column. Brokerages change their files; if yours isn't read, paste lines like `VTI 12000` or open an issue. Options, bonds and CDs are left out and named.
 - Add without selling aims at the optimized mix, which comes from past prices. It shows a way to get closer to that mix, not a recommendation to buy.
@@ -321,7 +330,7 @@ Portfolio Lab is an educational tool, not investment advice. Its results come fr
 
 ## Credits and license
 
-Modeled after NVIDIA's [Quantitative Portfolio Optimization developer example](https://build.nvidia.com/nvidia/quantitative-portfolio-optimization). This plugin reimplements the published method, contains no NVIDIA code, and is not affiliated with or endorsed by NVIDIA or Alpha Vantage. Linear programs are solved with [javascript-lp-solver](https://github.com/JWally/jsLPSolver) 0.4.24 (Unlicense, public domain), stored inside the page with its solving code unchanged; two parts the app never calls are left out. Market data from [Alpha Vantage](https://www.alphavantage.co) under each user's own account.
+Modeled after NVIDIA's [Quantitative Portfolio Optimization developer example](https://build.nvidia.com/nvidia/quantitative-portfolio-optimization). This plugin reimplements the published method, contains no NVIDIA code, and is not affiliated with or endorsed by NVIDIA or Alpha Vantage. Its expected returns and default scenarios differ from NVIDIA's example, as described under How it works. Linear programs are solved with [javascript-lp-solver](https://github.com/JWally/jsLPSolver) 0.4.24 (Unlicense, public domain), stored inside the page with its solving code unchanged; two parts the app never calls are left out. Market data from [Alpha Vantage](https://www.alphavantage.co) under each user's own account.
 
 MIT License. See [LICENSE](LICENSE).
 

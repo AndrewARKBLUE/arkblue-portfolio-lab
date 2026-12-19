@@ -25,7 +25,7 @@ jobs:
           node-version: "20"
 
       - name: Install CVXPY
-        run: pip install cvxpy numpy
+        run: pip install cvxpy numpy scipy
 
       - name: Make reference answers with CVXPY and HiGHS
         working-directory: tests
@@ -34,6 +34,14 @@ jobs:
       - name: Check the in-browser optimizer against CVXPY
         working-directory: tests
         run: node check_optimizer.js
+
+      - name: Make reference answers for expected returns, scenarios and the outcome range
+        working-directory: tests
+        run: python make_math_cases.py
+
+      - name: Check the app's math around the optimizer against them
+        working-directory: tests
+        run: node check_math.js
 
       - name: Check the page loads nothing from other websites
         working-directory: tests

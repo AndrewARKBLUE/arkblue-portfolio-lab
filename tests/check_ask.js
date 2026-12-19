@@ -39,6 +39,9 @@ const must = [
   'with hindsight of it',
   'not a probability of what will happen',
   'Fund expense ratios are already in the prices',
+  'expected_yearly_return is an estimate, not a promise',
+  'never present a past return as what to expect',
+  'the next years can fall outside them',
 ];
 for (const m of must) check(`the rules say: ${m}`, !!rules && rules.includes(m));
 

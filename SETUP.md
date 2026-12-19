@@ -115,7 +115,7 @@ Ask Claude works only in the Claude app. Claude Code's page has everything else,
 
 ## Compare with what you hold now
 
-Under **Compare with what you hold now**, type what you hold today in any of your tickers and in cash, in dollars or percent (pick under **Enter as**). Portfolio Lab measures it on the same past months as the optimized mix and shows the two side by side: expected yearly return, average loss in the worst 5% of months, yearly swings, worst month and the walk-forward test, then each holding's weight in both. What you hold also appears as an orange ring on the risk-versus-return chart, as a dashed line in the walk-forward test, and in the note under What could happen.
+Under **Compare with what you hold now**, type what you hold today in any of your tickers and in cash, in dollars or percent (pick under **Enter as**). Portfolio Lab measures it on the same past months as the optimized mix and shows the two side by side: expected yearly return, the return over those months, average loss in the worst 5% of months, yearly swings, worst month and the walk-forward test, then each holding's weight in both. What you hold also appears as an orange ring on the risk-versus-return chart, as a dashed line in the walk-forward test, and in the note under What could happen.
 
 - To include a holding that isn't in your tickers, add it as a ticker first.
 - Percentages that don't add up to 100 are scaled to 100, and the app says so.
@@ -167,7 +167,7 @@ Under your holdings, **Drift alert** tells you when any holding's share is a set
 
 Under **What could happen**:
 
-- **Goal:** enter a target amount. Portfolio Lab shows the share of the 2,000 replays that reach it in your Years ahead, and the monthly amount that would reach it in half, 3 in 4 and 9 in 10 of them, starting from your Amount to invest. If you entered holdings, it also shows the share for what you hold. These are replays of past months, which lean optimistic, not a forecast.
+- **Goal:** enter a target amount. Portfolio Lab shows the share of the 2,000 replays that reach it in your Years ahead, and the monthly amount that would reach it in half, 3 in 4 and 9 in 10 of them, starting from your Amount to invest. If you entered holdings, it also shows the share for what you hold. These are replays of your mix's past swings around its expected return, not a forecast.
 - **In today's dollars:** tick it and set **Inflation a year** (2.5% to start). Every outcome, what you put in and your goal are then in today's buying power. It's one rate for every year, and the monthly amounts aren't raised with inflation.
 
 ## This month so far
@@ -208,11 +208,11 @@ If the app says downloads aren't turned on, your copy is older than this feature
 | Most in any one holding | The cap on any single ticker | 30% |
 | Cash allowed | 0% to 100%. Cash earns the 3-month US Treasury bill rate of each past month, so cautious settings lean toward cash for honest reasons | 0%, fully invested |
 | History to learn from | How many past years the optimizer uses: 5, 10, 15 or 20 | 10 years |
-| Scenarios | 1,000 scenario months generated from your history the way NVIDIA's example does, or your real past months only | Generated |
+| Scenarios | Your real past months, or scenario months generated from them the way NVIDIA's example does (about 2,400, drawn evenly so every month counts the same) | Your real past months |
 | Yearly account fee | Off by default. An advisor's or platform's yearly fee on your whole account, such as 0.25 for 0.25%. It's taken out of every month for every mix, the walk-forward test and the outcome range, so it lowers the figures but doesn't change the mix. Leave out fund expense ratios: they're already in the prices | Your own fee, if you pay one |
-| Doubt past winners | Off by default. Pulls each ticker's expected return part of the way toward the average of your tickers before the mix is picked, so the tickers that did best in the past count for less. At 100% every ticker is expected to earn the same, and the mix among them is picked on risk alone. The figures on screen are still measured on the real months | Off. Try 50% and compare the walk-forward test |
+| Doubt past winners | Set automatically by default: each ticker's expected return blends its past average with a long-run estimate (cash plus a reward for the risk it shares with your other tickers), leaning on the estimate for jumpy tickers and short histories. Untick **Set automatically** to set it by hand: 0% expects every ticker to keep earning its past average, 100% uses the estimate alone. Losses and swings on screen are always measured on the real months | Set automatically |
 
-Doubting past winners is a judgment about whether the next years will look like the last ones. On the 10 starter tickers through November 2026, it would have cost a lot in the walk-forward test, because the big tech stocks that led kept leading; in other periods it can help. Compare the walk-forward test with it off and on before you rely on it.
+Doubting past winners is a judgment about whether the next years will look like the last ones. In [replays of 92 years of US returns](docs/research.md), blended expected returns gave outcome ranges that held far better than past averages did, and slightly better mixes. On the 10 starter tickers through November 2026, past averages alone would have done better in the walk-forward test, because the big tech stocks that led kept leading. Set it by hand and compare the walk-forward test and the outcome range before you rely on either.
 
 Two more controls: **Years ahead** under What could happen sets the outcome horizon from 1 to 20 years, and **Save this run** keeps a mix you want to come back to.
 

@@ -2,6 +2,20 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-17
+
+The math behind the mix and the outcome range changes, so your mix and most figures will differ from earlier versions. On the starter tickers with prices through November 2026, the mix goes from AAPL 30%, MSFT 30%, GLD 26%, NVDA 11%, JPM 3% to QQQ 30%, GLD 26%, AAPL 20%, SPY 17%, MSFT 7%, and the middle 10-year outcome for $10,000 goes from $120,609 to $29,988. [docs/research.md](docs/research.md) has the reasons and the tests.
+
+- **Expected returns no longer assume past winners keep winning.** Each ticker's past average is blended with a long-run estimate that uses no past average: cash now, plus a reward for the risk the ticker shares with your other tickers. Jumpy tickers and short histories lean more on the estimate. **Doubt past winners** is now set automatically by default; untick it to set the blend by hand. At 0% the mix is the one "Real past months only" gave before. A level you had set by hand is kept, but it now pulls toward the long-run estimate instead of toward the average of your tickers
+- **The outcome range is centered on the expected return**, not on what the mix earned in the months it was picked from, and each replay draws its own guess at that return. Goals and monthly amounts use the same replays. In replays of US history, the earlier ranges were far too rosy and these held about as often as they should, leaning cautious
+- **Real months by default, and the same answer every time.** The optimizer now uses your real months with no random draw. Before, the default was 1,000 randomly drawn scenarios, and the mix and the walk-forward result depended on the random seed
+- **Generated scenarios are drawn evenly.** NVIDIA's scenario step is still under Scenarios. Every month is now used the same number of times, in mirrored pairs, about 2,400 scenarios in all, with each ticker's average set exactly. Two draws now differ by about 3% of the mix where they used to differ by about 16%. With more scenarios, this option takes a few seconds for the chart and the walk-forward test; the default takes none
+- **Expected return and past return are shown separately**: in the figures, the comparison with what you hold, the spreadsheet export, saved runs and the results saved for a chat (`past_yearly_return`). Losses and swings are measured on the real months as before
+- The walk-forward test picks its mixes the same new way, and says that every line shares the hindsight of today's ticker list. On the starter tickers it now ends below the equal split
+- Settings saved by earlier versions move to real months, with doubt set automatically unless you had set a level. Runs saved earlier load with their own settings and are marked as showing a past return. "Since last month" leaves the expected return out when the earlier snapshot was saved before 1.8, and says why
+- Ask Claude is told which return is which, and its what-ifs can set doubt by hand or automatically. The results saved for a chat gain `math`, `expected_returns`, and each ticker's long-run estimate and the share kept on its own past; `doubt_past_winners_percent` becomes `doubt_past_winners`
+- New checks: `make_math_cases.py` and `check_math.js` compare the app's expected returns, scenarios, mixes and outcome ranges with a separate calculation in Python. The study itself is `tests/research/projection_study.py`; it needs returns you supply and is not run by GitHub
+
 ## [1.7.1] - 2026-12-15
 
 Two more changes for Anthropic's plugin directory. Nothing in the app changes.
