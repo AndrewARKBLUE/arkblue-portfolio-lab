@@ -35,7 +35,7 @@ jobs:
         working-directory: tests
         run: node check_optimizer.js
 
-      - name: Make reference answers for expected returns, scenarios and the outcome range
+      - name: Make reference answers for expected returns, scenarios, the steadier mix and the outcome range
         working-directory: tests
         run: python make_math_cases.py
 

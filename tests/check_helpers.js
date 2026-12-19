@@ -1,5 +1,5 @@
 // Checks the app's helper functions for the request counter, the comparison with what you hold now,
-// testing a decision, expected returns, and the spreadsheet export. They live in their own block
+// testing a decision, expected returns, the steadier mix, and the spreadsheet export. They live in their own block
 // of portfolio-lab.html, so they run here without a browser.
 // Usage: node check_helpers.js
 const fs = require('fs');
@@ -116,6 +116,8 @@ check('no snapshot, no comparison', H.monthDiff(null, curS) === null);
 const mdNew = H.monthDiff({ ...prevS, settings: { ...prevS.settings, doubt_past_winners_percent: 30 } }, { ...curS, settings: { ...curS.settings, doubt_past_winners: 'auto' } });
 check('a doubt level saved by an older version is compared with the new setting', mdNew.settings.some(x => x.name === 'Doubt past winners' && x.then === '30%' && x.now === 'auto'), mdNew.settings);
 check('and an older snapshot with doubt off matches 0% now', !H.monthDiff(prevS, { ...curS, settings: { ...curS.settings, doubt_past_winners: '0%' } }).settings.some(x => x.name === 'Doubt past winners'));
+const mdSteady = H.monthDiff(prevS, { ...curS, settings: { ...curS.settings, steadier_mix: 'on' } });
+check('results saved before the steadier mix existed count as having it off', mdSteady.settings.some(x => x.name === 'Steadier mix' && x.then === 'off' && x.now === 'on') && !md.settings.some(x => x.name === 'Steadier mix'), mdSteady.settings);
 check('a figure missing on one side is left out of the comparison', H.monthDiff({ ...prevS, figures: { ...prevS.figures, expected_yearly_return: null } }, curS).figures.map(f => f.name).join() === 'Avg loss, worst 5% of months,Yearly swings');
 
 // import holdings from a brokerage file. The samples follow each brokerage's column layout, with made-up numbers.
@@ -272,6 +274,25 @@ check('pressing Refresh twice in a row fetches nothing the second time', H.refre
   check('the two assumptions are the ones the docs state', H.SHARPE === 0.35 && H.TAU === 0.04);
 }
 
+// the steadier mix: 100 ways of splitting the months in half, the average of what the halves gave, how much a mix changes
+{
+  const h = H.halves(40), used = new Array(40).fill(0);
+  h.forEach(half => half.forEach(x => used[x]++));
+  check('the months are split in half 100 ways, drawn once', H.PAIRS === 100 && H.SPLIT_SEED === 190 && h.length === 200 && JSON.stringify(H.halves(40)) === JSON.stringify(h) && new Set(h.map(x => x.join())).size > 190);
+  check('the halves of a split share no month, and every month is used 100 times', h.every((half, i) => i % 2 || new Set([...half, ...h[i + 1]]).size === 40 && half.length === 20) && used.every(n => n === 100), used);
+  check('an odd number of months gives halves of 12 and 13; another count or draw gives other splits', H.halves(25).every((half, i) => half.length === (i % 2 ? 13 : 12))
+    && JSON.stringify(H.halves(40, 3, 190)) === JSON.stringify(h.slice(0, 6)) && JSON.stringify(H.halves(40, 3, 5)) !== JSON.stringify(h.slice(0, 6)));
+  // a half standing in for the whole history: its own averages and swings, the whole history's cash now and length
+  const R0 = Array.from({ length: 48 }, (_, t) => [0.01 + 0.05 * Math.sin(t), 0.004 + 0.02 * Math.cos(t * 1.3), 0.006 + 0.09 * Math.sin(t * 0.7 + 1)]), rc0 = R0.map((_, t) => 0.001 + 0.00005 * t);
+  const half = H.halves(48)[0], Rh = half.map(i => R0[i]), rch = half.map(i => rc0[i]), whole = H.expected(R0, rc0, 'auto'), own = H.expected(Rh, rch, 'auto'), part = H.expected(Rh, rch, 'auto', { rf: whole.rf, months: 48 });
+  check("a half's expected returns use the whole history's cash now and length, and are otherwise its own", part.rf === whole.rf && part.muC === whole.rf && part.past.every((x, j) => x === own.past[j])
+    && part.keep.every((k, j) => k > own.keep[j]) && JSON.stringify(H.expected(R0, rc0, 0.4, {})) === JSON.stringify(H.expected(R0, rc0, 0.4)));
+  const avg = H.averageMix([{ w: [0.3, 0, 0.7], cash: 0 }, { w: [0.1, 0.2, 0.5], cash: 0.2 }, { w: [0.2, 0.004, 0.596], cash: 0.2 }, { w: [0.2, 0.0041, 0.5959], cash: 0.2 }]);
+  check('the steadier mix is the average of what the halves gave, with the share of the halves that held each ticker and cash', near(avg.w[0], 0.2) && near(avg.w[1], 0.052025) && near(avg.w[2], 0.597975) && near(avg.cash, 0.15) && H.HELD === 0.004 && avg.freq.join() === '1,0.5,1,0.75', avg);
+  const moved = H.mixChanges([{ w: [0.5, 0.5, 0], cash: 0 }, { w: [0.5, 0.3, 0.2], cash: 0 }, { w: [0.2, 0.3, 0.2], cash: 0.3 }, { w: [0.2, 0.3, 0.2], cash: 0.3 }]);
+  check('how much of the money moves from one pick to the next: average, least and most', moved.n === 3 && near(moved.avg, 0.5 / 3) && near(moved.min, 0) && near(moved.max, 0.3) && H.mixChanges([{ w: [1], cash: 0 }]) === null, moved);
+}
+
 // spreadsheet text
 check('CSV quotes commas, quotes and line breaks', H.toCSV([['a,b', 'say "hi"', 'x\ny', 'plain']]) === '"a,b","say ""hi""","x\ny",plain\r\n');
 check('tab-separated text for pasting has no stray tabs', H.toTSV([['a\tb', 'c']]) === 'a b\tc\n');
@@ -310,6 +331,10 @@ check('with a decision, the mix adds After the move columns', mhead.join('|') ==
 check('after-the-move weights and dollars', withMove.find(r => r[0] === 'QQQ').join('|') === 'QQQ|0.00%|0|0.00%|0.00%|10.00%|0|0|1000', withMove.find(r => r[0] === 'QQQ'));
 const fhead = withMove[withMove.findIndex(r => r[0] === 'Figures (expected return is an estimate; the rest are measured on the real months)') + 1];
 check('figures add an After the move column', fhead.join('|') === 'Measure|Optimized mix|What you hold|After the move|Equal weight|SPY' && withMove.find(r => r[0] === 'Expected yearly return').join('|') === 'Expected yearly return|29.50%|16.60%|17.00%|21.50%|15.90%', fhead);
+const firm = H.exportRows({ ...model, firm: true, mix: [{ name: 'AAPL', opt: 0.111, hold: 0.2, freq: 0.74 }], bt: { ...model.bt, changes: { n: 14, avg: 0.1694, min: 0.05, max: 0.36 } } });
+const fmix = firm.findIndex(r => r[0] === 'Mix');
+check('with the steadier mix, the export says how often each holding was picked', firm[fmix + 1].slice(0, 4).join('|') === 'Holding|Optimized weight|Share of the halves that picked it|Optimized dollars' && firm[fmix + 2].slice(0, 4).join('|') === 'AAPL|11.10%|74.00%|1110', firm[fmix + 1]);
+check('and how much of the money the walk-forward test moved each year', firm.some(r => /^Money your settings moved/.test(r[0] || '') && r[1] === '16.94%') && !rows.some(r => /^Money your settings moved/.test(r[0] || '')));
 const noHold = H.exportRows({ ...model, hold: null, amount: 0, spy: false, bt: null, proj: null });
 check('without holdings, an amount, SPY, a test or a projection, those columns and sections are left out',
   noHold[noHold.findIndex(r => r[0] === 'Mix') + 1].join('|') === 'Holding|Optimized weight' && !noHold.some(r => /Walk-forward|could become/.test(r[0] || '')) && noHold.at(-1).length > 0, noHold);

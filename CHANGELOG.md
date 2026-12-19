@@ -2,6 +2,19 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-17
+
+Your mix will change: by default it is now an average, not one run of the optimizer. On the starter tickers with prices through November 2026 it goes from QQQ 30%, GLD 26%, AAPL 20%, SPY 17%, MSFT 7% to GLD 26%, MSFT 16%, SPY 15%, QQQ 12%, AAPL 11% and five smaller holdings. [docs/research.md](docs/research.md) has the tests.
+
+- **Steadier mix**, on by default. Your months are split in half 100 ways, the optimizer runs on each of the 200 halves, and the weights are averaged. In replays of history the average gave more return for its risk on months it hadn't seen, held 9 or 10 of 10 tickers where one run held 5 or 6, and changed about half as much from year to year. The splits are drawn once, so the same prices still give the same mix. Switched off, the mix is exactly that of 1.8
+- **How firm each ticker's place is**: under each weight, in how many of the halves the optimizer picked that ticker at all
+- **How much the walk-forward test traded**: the share of the money it moved between holdings at each yearly re-pick. On the starter tickers the test now ends at $84,496, below the $91,181 of 1.8 and the equal split
+- The mix note says that in tests on single stocks, the bad months that followed were worse than the loss shown about 6 times in 10
+- The chart line, the risk ladder saved for chat and Ask Claude's what-ifs use the same method. Saved results and the export gain the setting, how often each ticker was picked and the money moved. Ask Claude is told never to present a weight as exact
+- The mix now takes about a tenth of a second and the walk-forward test about a second. Small weights are shown down to 0.1%, and the tickers left out are now also listed when the mix holds cash
+- Settings saved earlier get the steadier mix, and runs saved earlier load with their own method
+- New checks compare the splits, every half's best mix and the average with a separate calculation in Python. The size check no longer counts the answers file the tests make
+
 ## [1.8.0] - 2026-12-17
 
 The math behind the mix and the outcome range changes, so your mix and most figures will differ from earlier versions. On the starter tickers with prices through November 2026, the mix goes from AAPL 30%, MSFT 30%, GLD 26%, NVDA 11%, JPM 3% to QQQ 30%, GLD 26%, AAPL 20%, SPY 17%, MSFT 7%, and the middle 10-year outcome for $10,000 goes from $120,609 to $29,988. [docs/research.md](docs/research.md) has the reasons and the tests.

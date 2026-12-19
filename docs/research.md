@@ -1,6 +1,6 @@
-# How the expected returns and the outcome range were chosen
+# How the expected returns, the outcome range and the steadier mix were chosen
 
-Written for Portfolio Lab 1.8.0, December 2026. This note says what changed in the math, how it was tested, what the tests showed and what they can't show. Nothing here is investment advice, and no test of the past covers the years ahead.
+Written for Portfolio Lab 1.8.0 and extended for 1.9.0, December 2026. This note says what changed in the math, how it was tested, what the tests showed and what they can't show. Nothing here is investment advice, and no test of the past covers the years ahead.
 
 ## The problem
 
@@ -84,6 +84,28 @@ Over the next 12 months, blended returns gave the higher Sharpe ratio in 18 of 3
 
 **A third set, where the old way did better.** The app's 10 starter tickers, on real prices from 2006 to 2026: one list, and 10 years that no mix had seen. Mixes picked from past averages earned 21.6% a year against 15.3% for blended at dial 50 (Sharpe ratio 1.06 against 0.94), and the 1.8 outcome ranges were too low. The same few technology stocks led for the whole decade, which is exactly the case where trusting past winners pays. One list over one decade can't settle anything, but it is the case most users will look at first, so it belongs here.
 
+## 1.9: the steadier mix
+
+**The problem.** One run of the optimizer put the money in 4 to 6 of 10 tickers, and which ones depended on the exact months it saw: shown one half of the same history or another, it often gave the same ticker nothing or the full 30%.
+
+**What 1.9 does.** The months are split in two at random, 100 ways. The optimizer runs on each of the 200 halves as if it were the whole history (a half's expected returns use the whole history's cash rate and length), and the weights are averaged. Every month is used equally, and the draw is fixed, so the same prices give the same mix. Under each weight the app shows in how many of the halves the ticker was picked at all.
+
+**The test.** The same script and lists, with 1.8's single run beside the average, on months neither saw:
+
+| Next 12 months, dial 50 | Industries, 1.8 | Industries, 1.9 | Stocks, 1.8 | Stocks, 1.9 |
+| --- | --- | --- | --- | --- |
+| Sharpe ratio | 0.509 | 0.528 | 0.623 | 0.678 |
+| Avg loss, worst 5% of months | 10.6% | 10.3% | 9.5% | 8.9% |
+| Tickers held, of 10 | 4.9 | 9.5 | 6.4 | 9.8 |
+| Money moved at each yearly pick | 21% | 12% | 25% | 12% |
+
+- The average had the higher Sharpe ratio in 24 of 30 industry lists and 26 of 30 stock lists; at dial 25 in 30 and 17; at dial 75 in 17 and 24, a tie on industries (0.562 against 0.560). At dial 50 returns were equal, so the gain is smaller losses.
+- The outcome ranges held as before: 10 years on, industries landed below the rough case 4% of the time and below the middle 38%; stocks 6% and 39%.
+- **The bad-month loss shown** against the same mix's next 5 years. Industries: 9.5% shown, 9.0% after, worse than shown half the time. Stocks: 8.4% shown, 8.6% after, worse 58% of the time (1.8: 8.2% and 9.3%, worse 66%). Starter tickers: 4.8% shown, 7.9% after, in 6 overlapping cases.
+- **How often a ticker was picked** says how firm its weight is. A year later, the weight of a ticker picked in 3 of 4 halves or more had typically moved by 10 to 13% of its size; one picked in under 1 of 4, by 43 to 45%.
+- On the starter tickers (one list) the average did better at dial 50 and 75 (Sharpe ratio 0.97 against 0.94, and 0.81 against 0.76) and slightly worse at dial 25 (1.16 against 1.18). The app's walk-forward test ends at $84,496, against $91,181 for one run and $132,289 for an equal split.
+- An equal split still had the highest Sharpe ratio on stocks (0.704).
+
 ## What this does not show
 
 - That blended returns will do better from now on. The tests cover US markets, mostly large companies, in a century that was kind to US stocks.
@@ -93,7 +115,10 @@ Over the next 12 months, blended returns gave the higher Sharpe ratio in 18 of 3
 
 ## Measured once, not kept as a script
 
-These were measured while building 1.8 and are not reproduced by a script in this repository.
+These were measured while building 1.8 and 1.9 and are not reproduced by a script in this repository.
+
+- The steadier mix still depends a little on its draw. On the starter tickers, another draw of the 100 splits moved 2.5% of the money on average, and 100 other draws ended the walk-forward test between $83,496 and $88,269; 17 ended below the $84,496 shown. Averaging 20 bootstrap resamples, tried first, moved 10%.
+- Also tried, and no better on unseen months: changing the mix only halfway each year, a long-run estimate from the market instead of your list, 20 years of history instead of 10, and daily prices.
 
 - On version 1.7.1 and the starter tickers, two random seeds gave mixes that differed by 16% of the portfolio on average, and the walk-forward result it showed ($173,755) was reached by 6 of 200 other seeds; the middle of those was $128,747.
 - NVIDIA's generated scenarios, with enough of them to be steady (4,800 per pick), gave no better mixes out of sample than the real months on the industry data: Sharpe ratio 0.514 against 0.517. That is why real months became the default.

@@ -19,7 +19,7 @@ const skip = new Set(['.git', 'node_modules', '__pycache__']);
 const files = [];
 (function walk(dir, rel) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (skip.has(e.name) || rel + e.name === 'tests/cases.json') continue;
+    if (skip.has(e.name) || ['tests/cases.json', 'tests/math_cases.json'].includes(rel + e.name)) continue;
     if (e.isDirectory()) walk(path.join(dir, e.name), rel + e.name + '/'); else files.push(rel + e.name);
   }
 })(root, '');
@@ -69,7 +69,8 @@ check('no file reaches 5 MiB, and there are no more than 512 files', huge.length
 const kinds = /\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico|html|py|js)$/i;
 const odd = files.filter(f => !kinds.test(f) && !['LICENSE', '.gitignore'].includes(f));
 check('every file is a kind the directory accepts', odd.length === 0, odd);
-const textBytes = files.filter(f => !image.test(f)).reduce((a, f) => a + fs.statSync(path.join(root, f)).size, 0);
+// counted as GitHub stores them, whatever the line endings of this checkout
+const textBytes = files.filter(f => !image.test(f)).reduce((a, f) => a + Buffer.byteLength(read(...f.split('/'))), 0);
 check(`files other than images stay under 500 KiB together (now ${Math.round(textBytes / 1024)} KiB)`, textBytes < 500 * 1024, textBytes);
 const sample = (read('docs', 'sample-prices.md').match(/```csv\n([\s\S]*?)```/g) || []);
 const rows = sample.length === 1 ? sample[0].split('\n').slice(1, -1) : [];

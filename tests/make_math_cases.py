@@ -8,6 +8,9 @@ Python from their description, for check_math.js to compare with the app's own J
   scenarios          the real months, or NVIDIA-style generated ones drawn evenly (every month the same number of
                      times, in mirrored pairs), with every column moved to its expected return
   the mix            the same linear program as make_cases.py, solved here with SciPy's HiGHS
+  the steadier mix   the months are split in two at random PAIRS ways; the optimizer runs on each half as if it
+                     were the whole history, and the weights are averaged. How firm a ticker's place is: the
+                     share of the halves whose best mix held it at all.
   the outcome range  12-month chunks of the mix's months replayed around its expected return, each replay with its
                      own draw of that return
 
@@ -18,6 +21,7 @@ import numpy as np
 from scipy.optimize import linprog
 
 SHARPE, TAU, BW, ALPHA, M32 = 0.35, 0.04, 0.01, 0.95, 0xFFFFFFFF
+PAIRS, SPLIT_SEED, HELD = 100, 190, 0.004  # HELD: a weight above this counts as holding the ticker
 
 
 def mulberry(a):
@@ -47,14 +51,17 @@ def keep_of(doubt, monthly_variance, months):
     return 1 - min(1.0, max(0.0, float(doubt)))
 
 
-def expected(R, rc, doubt):
+def expected(R, rc, doubt, cash_now=None, months=None):
+    """cash_now and months are given when R is only part of a history: the cash rate of the whole history's last
+    year, and the whole history's length (the share kept on the past is worked out for that length)."""
     S, N = R.shape
-    past, past_cash, cash_now = R.mean(0), rc.mean(), rc[-min(12, S):].mean()
+    past, past_cash = R.mean(0), rc.mean()
+    cash_now = rc[-min(12, S):].mean() if cash_now is None else cash_now
     excess = R - rc[:, None]
     basket = excess.mean(1)
     shared = np.array([max(0.0, np.cov(excess[:, j], basket, ddof=1)[0, 1] / basket.std(ddof=1)) for j in range(N)])
     prior = cash_now + SHARPE / np.sqrt(12) * shared
-    keep = np.array([keep_of(doubt, R[:, j].var(ddof=1), S) for j in range(N)])
+    keep = np.array([keep_of(doubt, R[:, j].var(ddof=1), months or S) for j in range(N)])
     mu_cash = cash_now if doubt == "auto" else past_cash + min(1.0, max(0.0, float(doubt))) * (cash_now - past_cash)
     return {"mu": prior + keep * (past - prior), "muC": mu_cash, "past": past, "pastC": past_cash, "prior": prior, "keep": keep, "rf": cash_now}
 
@@ -101,6 +108,44 @@ def best_mix(R, rc, lam, wmax, cmax):
                 bounds=[(0, wmax)] * N + [(0, cmax)] + [(None, None)] + [(0, None)] * S, method="highs")
     assert r.status == 0
     return r.fun, r.x[:N], r.x[N]
+
+
+def halves(months, pairs=PAIRS, seed=SPLIT_SEED):
+    """`pairs` random ways to split months 0..months-1 in two halves that share no month."""
+    rnd, out = mulberry(seed), []
+    for _ in range(pairs):
+        order = list(range(months))
+        for i in range(months - 1, 0, -1):
+            j = int(np.floor(rnd() * (i + 1)))
+            order[i], order[j] = order[j], order[i]
+        out += [sorted(order[:months // 2]), sorted(order[months // 2:])]
+    return out
+
+
+def steady_mix(R, rc, lam, wmax, cmax, doubt, kind="hist", noise_seed=7, pairs=PAIRS, seed=SPLIT_SEED):
+    """The best mix of every half, averaged. A half stands in for the whole history: its expected returns use the
+    whole history's cash rate and length. With generated scenarios, every month of a half gets one draw of the
+    kernel noise. Returns the weights, the cash share, and every half's answer."""
+    S = len(R)
+    cash_now, rnd, parts = rc[-min(12, S):].mean(), mulberry(noise_seed), []
+    for half in halves(S, pairs, seed):
+        rows, cash = R[half], rc[half]
+        e = expected(rows, cash, doubt, cash_now, S)
+        if kind != "hist":
+            rows = np.array([[np.expm1(np.log1p(x) + BW * gauss(rnd)) for x in row] for row in rows])
+        obj, w, c = best_mix(rows - rows.mean(0) + e["mu"], cash - cash.mean() + e["muC"], lam, wmax, cmax)
+        parts.append((obj, w, c))
+    return np.mean([p[1] for p in parts], 0), float(np.mean([p[2] for p in parts])), parts
+
+
+def picked(parts):
+    """The share of the halves whose best mix held each ticker (and cash, last)."""
+    return (np.array([list(p[1]) + [p[2]] for p in parts]) > HELD).mean(0)
+
+
+def mix_change(a, cash_a, b, cash_b):
+    """The share of the money placed differently in two mixes."""
+    return (np.abs(np.asarray(a) - np.asarray(b)).sum() + abs(cash_a - cash_b)) / 2
 
 
 def mean_doubt(p, doubt):
@@ -157,6 +202,30 @@ if __name__ == "__main__":
         obj, w, c = best_mix(Sc, Scc, lam, wmax, cmax)
         out["mixes"].append({"scenarios": kind, "doubt": doubt, "lam": lam, "wmax": wmax, "cmax": cmax, "count": len(Sc), "first_row": Sc[0], "last_row": Sc[-1],
                              "cash_first": Scc[0], "scale": risk_scale(Sc), "objective": obj, "weights": w, "cash": c})
+    # the steadier mix, on 10 years of months for 6 tickers
+    S2, N2 = 120, 6
+    common2 = rng.normal(0.007, 0.04, S2)
+    R2 = np.round(common2[:, None] * np.array([1.0, 1.2, 0.8, 1.5, 0.1, -0.2]) + rng.normal(0, 1, (S2, N2)) * np.array([0.02, 0.03, 0.025, 0.07, 0.03, 0.02])
+                  + np.array([0.001, 0.003, 0.002, 0.009, 0.002, 0.001]), 6)
+    R2[[13, 57, 58, 101]] -= np.array([0.08, 0.10, 0.06, 0.15, 0.01, -0.02])
+    rc2 = np.round(0.002 + 0.0015 * np.sin(np.arange(S2) / 19), 6)
+    out["R2"], out["rc2"] = R2, rc2
+    def fingerprint(h):
+        return int(sum((i + 1) * (k + 1) * (x + 1) for i, half in enumerate(h) for k, x in enumerate(half)) % 1000000007)
+
+    out["halves"] = {"pairs": PAIRS, "seed": SPLIT_SEED, "lists": {}}
+    for m in (24, 25, 60, 120):
+        h = halves(m)
+        out["halves"]["lists"][str(m)] = {"count": len(h), "first": h[0], "fingerprint": fingerprint(h)}
+    out["halves"]["other"] = {"months": 31, "pairs": 3, "seed": 5, "lists": halves(31, 3, 5)}
+    half = halves(S2)[0]
+    out["expected_half"] = {str(d): expected(R2[half], rc2[half], d, rc2[-12:].mean(), S2) for d in ("auto", 0.4)}
+    out["steady"] = []
+    for kind, doubt, lam, wmax, cmax, months in [("hist", "auto", 1.0, 0.3, 0.0, 120), ("hist", "auto", 0.2, 0.5, 0.0, 120), ("hist", 0, 3.0, 0.4, 0.3, 61),
+                                                  ("kde", "auto", 1.0, 0.3, 0.2, 60), ("kde", 0.5, 0.5, 1.0, 0.0, 37), ("hist", 1, 6.0, 0.25, 0.5, 24)]:
+        w, c, parts = steady_mix(R2[-months:], rc2[-months:], lam, wmax, cmax, doubt, kind, 7)
+        out["steady"].append({"scenarios": kind, "doubt": doubt, "lam": lam, "wmax": wmax, "cmax": cmax, "months": months, "weights": w, "cash": c,
+                              "objectives": [p[0] for p in parts], "halves": [list(p[1]) + [p[2]] for p in parts], "picked": picked(parts)})
     e = expected(R, rc, "auto")
     center = e["mu"] @ np.array([0.4, 0.3, 0.2, 0.1])
     ahead = series - series.mean() + center
@@ -166,4 +235,4 @@ if __name__ == "__main__":
     for x in out["replays"]:
         x["answer"] = replay(x["r"], x["sd"], x["months"], x["amount"], x["monthly"])
     json.dump(lists(out), open("math_cases.json", "w"))
-    print("wrote math_cases.json:", len(out["expected"]), "sets of expected returns,", len(out["mixes"]), "mixes,", len(out["replays"]), "outcome ranges")
+    print("wrote math_cases.json:", len(out["expected"]), "sets of expected returns,", len(out["mixes"]), "mixes,", len(out["steady"]), "steadier mixes,", len(out["replays"]), "outcome ranges")

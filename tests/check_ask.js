@@ -42,6 +42,9 @@ const must = [
   'expected_yearly_return is an estimate, not a promise',
   'never present a past return as what to expect',
   'the next years can fall outside them',
+  'never present a weight as exact',
+  'never present the average loss in the worst 5% of months as the worst that can happen',
+  'The costs and taxes of that trading are not counted',
 ];
 for (const m of must) check(`the rules say: ${m}`, !!rules && rules.includes(m));
 
@@ -63,6 +66,8 @@ check('tool names are valid and unique', names.every(n => /^[A-Za-z0-9_-]{1,128}
 check('each tool has a description under 1 KB', tools.every(t => t.description && Buffer.byteLength(t.description) <= 1024));
 check('each input schema is an object schema under 4 KB', tools.every(t => !t.inputSchema || (t.inputSchema.type === 'object' && Buffer.byteLength(JSON.stringify(t.inputSchema)) <= 4096)));
 check('each tool runs a page function', tools.every(t => typeof t.execute === 'function'));
+const tryProps = (tools.find(t => t.name === 'try_settings') || {}).inputSchema?.properties || {};
+check('a what-if can switch the steadier mix on or off', tryProps.steadier_mix?.type === 'boolean');
 const toolCode = between('async function toolTry', '\nfunction renderAskAvail');
 check("no tool writes to storage or changes the person's settings",
   !!toolCode && ['toolHold', 'toolPlan', 'toolTicker', 'toolRuns', 'toolHistory'].every(n => toolCode.includes('async function ' + n))
@@ -115,6 +120,9 @@ check('results/latest gets the block built without holdings, and the monthly sna
   && saveSrc.includes("db.doc('history/'+doc.month_of_prices).set({...doc,month:doc.month_of_prices,"));
 check('the rules say the month so far is partial and not a trend', !!rules && rules.includes('this_month_so_far is a partial month') && rules.includes("isn't part of the optimization") && rules.includes("shouldn't be read as a trend"));
 check('the skill explains this_month_so_far for a chat', skill.includes('`this_month_so_far`') && /partial month/i.test(skill));
+
+check('the skill explains the steadier mix for a chat', skill.includes('`settings.steadier_mix`') && skill.includes('`picked_in_share_of_halves`') && skill.includes('never present a weight as exact')
+  && skill.includes('money_moved_at_each_yearly_repick') && skill.includes('never present the average loss in the worst 5% of months as the worst that can happen'));
 
 // the skill declares what Ask Claude needs and keeps the same ground rules in a chat
 check('the skill declares sample', /"sample": \{\}/.test(skill));
