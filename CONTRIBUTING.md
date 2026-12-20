@@ -20,10 +20,10 @@ Open an [issue](../../issues/new/choose) and pick the bug report or feature requ
 
 ## Run the tests
 
-You need Python 3.10 or later and Node.js 18 or later.
+You need Python 3.12 (the pinned packages are tested with it) and Node.js 18 or later.
 
 ```bash
-pip install cvxpy numpy
+pip install -r tests/requirements.txt
 cd tests
 python make_cases.py        # writes cases.json with CVXPY reference answers
 node check_optimizer.js     # in-browser optimizer vs CVXPY

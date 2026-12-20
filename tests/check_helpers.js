@@ -296,6 +296,10 @@ check('pressing Refresh twice in a row fetches nothing the second time', H.refre
 // spreadsheet text
 check('CSV quotes commas, quotes and line breaks', H.toCSV([['a,b', 'say "hi"', 'x\ny', 'plain']]) === '"a,b","say ""hi""","x\ny",plain\r\n');
 check('tab-separated text for pasting has no stray tabs', H.toTSV([['a\tb', 'c']]) === 'a b\tc\n');
+const risky = ['=1+1', '+A1', '-A1', '@SUM(A1)', '\t=1', '-1+2', '=HYPERLINK("x","y")'];
+check('text a spreadsheet could run as a formula is exported as text', risky.every(x => /^"?'/.test(H.toCSV([[x]])) && H.toTSV([[x]]).startsWith("'")));
+const nums = ['-8.80%', '-7', '+5', '0.94%', '-0.5', 3000, -12];
+check('negative numbers and percentages are still exported as numbers', H.toCSV([nums]) === nums.join(',') + '\r\n' && H.toTSV([nums]) === nums.join('\t') + '\n');
 
 const model = {
   exported: '2026-12-11', through: 'Nov 2026', settings: [['Tickers', 'SPY AAPL'], ['Risk dial', '50 of 100 (risk aversion 1.00)']], amount: 10000,

@@ -570,9 +570,11 @@ window.PLH=(()=>{
     h[to]=get(to)+amt;return{hold:h,amount:amt,capped};
   }
   /* spreadsheet text */
-  const cell=v=>{const s=v==null?'':String(v);return/[",\r\n]/.test(s)||/^\s|\s$/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  /* text that a spreadsheet could run as a formula gets a leading apostrophe; plain numbers and percentages stay as they are */
+  const plain=v=>{const s=v==null?'':String(v);return/^[=+\-@\t\r\n]/.test(s)&&!/^[+-]?\d+(\.\d+)?%?$/.test(s)?"'"+s:s};
+  const cell=v=>{const s=plain(v);return/[",\r\n]/.test(s)||/^\s|\s$/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const toCSV=rows=>rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
-  const toTSV=rows=>rows.map(r=>r.map(v=>v==null?'':String(v).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n')+'\n';
+  const toTSV=rows=>rows.map(r=>r.map(v=>plain(v).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n')+'\n';
   const P=x=>x==null||!isFinite(x)?'':(x*100).toFixed(2)+'%';
   const D=x=>x==null||!isFinite(x)?'':String(Math.round(x));
   const PD=(a,b)=>a==null||b==null||!isFinite(a)||!isFinite(b)?'':(Math.round((Number((b*100).toFixed(2))-Number((a*100).toFixed(2)))*100)/100).toFixed(2)+'%';

@@ -2,6 +2,12 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- The spreadsheet export and Copy as table mark text that a spreadsheet could run as a formula as plain text. Numbers and percentages are unchanged
+- GitHub's tests use exact versions of their actions and Python packages
+- The entries for 1.1 to 1.6 below are shorter
+
 ## [1.9.0] - 2026-12-17
 
 Your mix will change: by default it is now an average, not one run of the optimizer. On the starter tickers with prices through November 2026 it goes from QQQ 30%, GLD 26%, AAPL 20%, SPY 17%, MSFT 7% to GLD 26%, MSFT 16%, SPY 15%, QQQ 12%, AAPL 11% and five smaller holdings. [docs/research.md](docs/research.md) has the tests.
@@ -54,85 +60,58 @@ Changes that Anthropic's plugin directory asks for before it will list a plugin.
 
 Latest prices for the month in progress, in the Claude app.
 
-- **Refresh prices brings in the latest prices.** Alpha Vantage's monthly series has a row for the month in progress, dated its latest trading day. Refresh prices now fetches it for each ticker and saves it beside the finished months
-- **This month so far.** A new panel under your mix shows each ticker's last full-month close, latest price and change, and the month to date for your optimized mix, an equal split, SPY and, if you entered them, what you hold. Cash is an estimate from the latest Treasury bill rate for the days gone by
-- **Kept out of the math.** Your mix and every other figure still use finished months only. A partial month never enters the monthly returns, and a refresh that brings no new finished month recomputes nothing
-- **Careful with your free requests.** Refresh uses 1 request for each ticker it updates. It skips tickers fetched since the latest 6 PM New York close on a trading day, and it never goes past 25 a day: if your tickers don't all fit, the oldest prices update first and a note says which ones wait until tomorrow. Opening the app is unchanged and fetches nothing mid-month
-- The Prices table has a **Latest** column, the status line shows both dates ("Full months through Nov 2026. Latest prices Dec 11, 2026."), and Prices and method explains the month in progress
-- Ask Claude and the results saved for a chat gain `this_month_so_far`, marked as a partial month and not a trend. The saved copy never includes what you hold, and the monthly snapshots and saved runs don't get it
-- Every fetch replaces a ticker's whole saved series, because adjusted closes are rewritten after a dividend or split, and a latest price is only compared with the last full-month close from the same reply. The month in progress follows New York time, and a failed fetch never deletes saved prices
-- Latest prices are for the Claude app for now. The Claude Code page and pasted prices show finished months only, and the Claude Code price loader is unchanged
-- New checks cover splitting a reply (the month in progress never lands in the finished months, a December price is ignored in January, the row moves over exactly once at month end), a series rewritten after a dividend, the refresh plan and its daily limit, and that the saved month-to-date block has no holdings
+- **Refresh prices** fetches each ticker's latest price and keeps it beside the finished months. It uses 1 request per ticker updated, skips tickers that already have the latest close and stops at 25 requests a day
+- **This month so far** shows the month to date for each ticker, your mix, an equal split, SPY and what you hold. A partial month never enters the mix or any other figure
+- The Prices table has a **Latest** column, and Ask Claude and the results saved for a chat gain `this_month_so_far`, without what you hold
+- Every fetch replaces a ticker's whole saved series, because adjusted closes are rewritten after a dividend or split. A failed fetch never deletes saved prices
 
 ## [1.5.0] - 2026-12-13
 
-Five additions that make the app quicker to start with and more useful to come back to.
-
-- **Import from your brokerage.** Choose or paste a positions file from Fidelity, Schwab, Vanguard or any sheet with a symbol and a value column. Read on your device: holdings are added up across accounts, money market funds count as cash, and options, bonds, CDs and pending activity are left out and named. You see what was found before anything changes, and can add missing tickers in the same step. Account numbers and names are never kept
-- **Stress tests.** A new section shows the return and lowest point for the optimized mix, what you hold, a decision you're testing and SPY through the 2008 financial crisis, the early 2020 crash and 2022, from the saved monthly prices, and says where the mix had hindsight
-- **Goals.** Enter a target under What could happen to see the share of replays that reach it, and the monthly amount that reaches it in half, 3 in 4 and 9 in 10 of them
-- **Today's dollars.** Show outcomes, what you put in and your goal after an inflation rate you choose
-- **Drift alert.** A threshold of 3, 5 or 10 points flags holdings that far from the optimized mix, in Compare and in Since last month, with the date you last updated your holdings
-- Ask Claude, the results saved for a chat and the spreadsheet export include the stress tests and the goal; Ask Claude also sees your drift alert
-- With today's dollars off, every existing number is unchanged. New checks cover the brokerage layouts, the stress math against a separate calculation, the goal amounts and the inflation adjustment
+- **Import from your brokerage.** Read a positions file from Fidelity, Schwab, Vanguard or any sheet with a symbol and a value column, on your device. Account numbers and names are never kept
+- **Stress tests** through the 2008 financial crisis, the early 2020 crash and 2022
+- **Goals**: the share of replays that reach a target, and the monthly amounts that would
+- **Today's dollars**: outcomes after an inflation rate you choose
+- **Drift alert** for holdings 3, 5 or 10 points from the optimized mix
+- Ask Claude, the saved results and the export include the stress tests and the goal
 
 ## [1.4.0] - 2026-12-13
 
-Three additions for deciding what to do with your money, and a monthly habit.
-
-- **Add without selling.** A new kind of move under Test a decision. Enter new money, and Portfolio Lab splits it across your tickers to bring you as close as possible to the optimized mix without selling anything: it puts money where you're furthest below the mix and evens out the gaps, in whole dollars that add up exactly. Optionally invest the cash you hold too. The split is listed in the note, in a new **Added ($)** column and in the export, and it follows the optimized mix when settings change. Ask Claude has a matching `plan_new_money` tool
-- **Costs.** A **Yearly account fee** setting (an advisor's or platform's fee) takes the fee out of every month for every mix, the walk-forward test and the outcome range; it can't change which mix is best, so the mix is picked before it. A **One-time cost** for a decision you're testing (trading costs, tax on a sale) lowers that move's walk-forward line and outcome range from the start. Fund expense ratios are already in the prices, and the app now says so
-- **Since last month and a monthly check-in.** Under your mix, Since last month compares your results with the newest saved results from an earlier month (weights, figures and any settings you changed) and lists each ticker's return last month. The saved results now include those returns, and the skill can set up a monthly check-in as a scheduled task that summarizes them, where Claude can schedule tasks
-- **Share placed differently from the optimized mix**, a new row in the comparison, shows how far what you hold is from the mix, before and after a decision
-- Changes shown in the comparison are now worked out from the rounded dollar amounts on screen, so they always add up
-- With the yearly account fee off, the optimizer's math is exactly as before. New checks cover the new-money split (including that no other split of the same money ends closer), the one-time cost and the month-to-month comparison
+- **Add without selling** splits new money to bring you as close as possible to the optimized mix. Ask Claude has a matching `plan_new_money` tool
+- **Costs**: a yearly account fee, taken out of every figure, and a one-time cost for a decision you're testing
+- **Since last month** compares your results with an earlier month's, and the skill can set up a monthly check-in
+- The comparison shows the share placed differently from the optimized mix, and its changes are worked out from the rounded amounts on screen
 
 ## [1.3.1] - 2026-12-13
 
-- **Hide conversation.** Once you've asked Claude something, a **Hide conversation** button folds your questions and Claude's answers away, so the rest of the app is easier to scroll. **Show conversation** brings them back, with a count of your questions, and asking a new question shows them again. Hiding doesn't clear anything: Claude still remembers the conversation
+- **Hide conversation** folds your questions and Claude's answers away without clearing them
 
 ## [1.3.0] - 2026-12-13
 
-Portfolio Lab now helps you think through an investment decision with Claude.
-
-- **Ask Claude about your mix.** A new panel in the app answers questions about your results, with suggested questions to start. Claude reruns the optimizer with other settings or measures a change to your holdings using the app's own math, without changing your settings, and explains the trade-offs. Its ground rules keep it to explaining and comparing: it never tells you what to buy, sell or hold, says past results don't predict future returns, and mentions taxes and fees when a move involves selling. Each question uses your Claude usage; the first asks your permission. The skill now declares `sample` for this, and declares it before republishing an older copy
-- **Test a decision.** Under Compare, try moving money between holdings, adding new money or selling to cash, and see your figures, the walk-forward test and the outcome range before and after, beside the optimized mix, on the charts and in the spreadsheet export. The test is saved privately with your holdings
-- **Doubt past winners.** A new optional setting, off by default, that pulls each ticker's expected return part of the way toward the average of your tickers before the mix is picked, so past winners count for less. It applies to the mix, the risk-versus-return chart and the walk-forward test, and is saved with your settings and runs; Ask Claude can try it as a what-if. Off, the math is exactly as before
-- **Ask about it in any chat.** Each run's results are saved in the app's storage (latest results, the mix at five risk-dial settings and a monthly snapshot, kept up to 36 months), and the skill tells Claude how to read them and answer from them, and when to suggest Portfolio Lab while you weigh a decision. What you hold is never included
-- The skill's description now covers questions about Portfolio Lab's results and weighing an investment decision about stocks or ETFs
-- New check of Ask Claude's ground rules, tools and saved results, run on every push; the helper check now covers testing a decision and doubting past winners. With Doubt past winners off, the optimizer's math is unchanged
+- **Ask Claude about your mix**, with what-ifs run by the app's own math. It never tells you what to buy, sell or hold. The skill now declares `sample`
+- **Test a decision**: see your figures before and after moving money, adding new money or selling to cash
+- **Doubt past winners**, an optional setting, off by default
+- **Ask about it in any chat**: the latest results and up to 36 monthly snapshots are saved for Claude, never including what you hold
 
 ## [1.2.0] - 2026-12-11
 
-Three new features.
-
-- **Compare with what you hold now.** Enter your current holdings in dollars or percent and see them beside the optimized mix on the same months: expected return, average loss in the worst 5% of months, swings, worst month, the walk-forward test and the outcome range, holding by holding. What you hold also shows on the risk-versus-return chart and in the walk-forward test. In the Claude app it's saved in a private part of the app's storage that only you can read, even if you share the app
-- **Export to a spreadsheet.** Save your settings, mix, comparison, figures, walk-forward test and outcome range as a CSV file, or copy them as a table to paste into a spreadsheet. The Claude app uses Claude's download permission, so the skill now declares `downloads` and `user`, and declares them before republishing an older copy
-- **Free-request counter.** The app shows how many of Alpha Vantage's 25 free daily requests Portfolio Lab has used today; answers Claude serves from its cache don't count. In Claude Code, the page builder keeps the count in the data file, prints it, and the status tool reports it
-- New test of the counter, comparison and export helpers, run on every push
+- **Compare with what you hold now**, saved in a private part of the app's storage that only you can read
+- **Export to a spreadsheet** as a CSV file or a table to paste. The skill now declares `downloads` and `user`
+- **Free-request counter** for Alpha Vantage's 25 free daily requests
 
 ## [1.1.2] - 2026-12-11
 
-- The plugin's description now says it uses the Mean-CVaR method from NVIDIA's portfolio optimization developer example, so it doesn't read as if NVIDIA made the plugin
-- The app's header line says the same
+- The description and the app's header say the app uses the Mean-CVaR method from NVIDIA's developer example, so it doesn't read as if NVIDIA made the plugin
 
 ## [1.1.1] - 2026-12-11
 
-Fixes found while testing the Claude Code version on Windows.
-
-- The page builder now uses certifi's list of trusted certificates too, when certifi is installed. Python on Windows trusts only the certificates already in the Windows certificate store, which can miss the one Alpha Vantage's MCP server needs
-- A certificate error now explains the fix for the system it happens on: Windows, Mac or Linux
-- README, setup guide and skill: a new "On Windows" section covering how to install Python from the Microsoft Store and how to fix the certificate error, including the `SSL_CERT_FILE` setting as an alternative
+- The page builder also uses certifi's list of trusted certificates when certifi is installed, which fixes certificate errors on Windows, and explains the fix for each system
+- The docs cover installing Python on Windows
 
 ## [1.1.0] - 2026-12-10
 
-Changes made before submitting to Anthropic's plugin directory.
-
-- Claude Code: prices now come from Alpha Vantage's own MCP server (`mcp.alphavantage.co`), the server behind the Alpha Vantage connector, instead of its web API
-- The Alpha Vantage key is collected only through the plugin's masked setting. The `ALPHAVANTAGE_API_KEY` environment variable is no longer read; when you run the page builder yourself, it asks for the key with hidden typing
-- Added a privacy policy ([PRIVACY.md](PRIVACY.md)), example prompts in the README, and made-up sample prices for trying the app without a key
-- README images use Markdown syntax; the built-in tool's two tools declare their behavior with MCP annotations
-- New test of the connection to Alpha Vantage's MCP server against a local stand-in
+- Claude Code prices come from Alpha Vantage's own MCP server instead of its web API
+- The `ALPHAVANTAGE_API_KEY` environment variable is no longer read
+- Added a privacy policy ([PRIVACY.md](PRIVACY.md)), example prompts and made-up sample prices
 
 ## [1.0.0] - 2026-12-10
 
