@@ -861,7 +861,7 @@ const priv=k=>'data/users/'+uid+'/'+k;
 const usage={day:'',n:0};let usageW=Promise.resolve();
 let holdAt=0,driftPts=5,impRes=null;   /* when the holdings were last changed; the drift alert's threshold in points (0 = off); a file read but not applied yet */
 let dec=null,decSync=false;   /* the decision being tested: {kind,amount,from,to}; decSync puts a saved one back once the lists are filled */
-const APPV='1.9.0';
+const APPV='1.9.1';
 let smp=null,smpState='pending',smpTools=false,smpOff='',askMsgs=[],askCtl=null,askStopped=false,resT=0,resW=Promise.resolve(),resLast='';
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const curMon=()=>ym(new Date()),prevMon=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ym(d)};

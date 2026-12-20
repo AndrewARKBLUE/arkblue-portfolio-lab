@@ -2,7 +2,7 @@
 
 All notable changes to Portfolio Lab are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## [1.9.1] - 2026-12-20
 
 - The spreadsheet export and Copy as table mark text that a spreadsheet could run as a formula as plain text. Numbers and percentages are unchanged
 - GitHub's tests use exact versions of their actions and Python packages
